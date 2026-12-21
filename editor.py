@@ -8,6 +8,7 @@ Usage:
     then open http://localhost:8765
 
 Needs ffmpeg where the movie is. Nothing is written until you click "Enregistrer".
+/live shows who is on the site right now, from nginx's access log (tools/live.py).
 With --git, each save is committed and pushed, and --rebuild runs a command afterwards
 (on the server: --rebuild "venv/bin/python prepare.py movie.mkv" to update the site).
 Clips show the site's word-by-word subtitles (build/sous-titres, from the last build) when ffmpeg can
@@ -33,6 +34,7 @@ import urllib.parse
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "tools"))
 import clip_subs  # noqa: E402  (subtitles and ffmpeg settings shared with the site)
+import live  # noqa: E402  (who is on the site, from nginx's log)
 
 DATA = "data.csv"
 FPS = 24  # frame rate of movie.mkv; a timecode can end with :ff to pick a frame, like in prepare.py
@@ -361,6 +363,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
     movie = None
     drafts_path = None
     subtitles = None
+    live = live.Live()
     use_git = False
     rebuild = None
     share_dir = None
@@ -421,6 +424,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
         try:
             if url.path == "/":
                 self.send(PAGE, "text/html; charset=utf-8")
+            elif url.path == "/live":
+                with open(os.path.join("tools", "live.html"), encoding="utf8") as f:
+                    self.send(f.read(), "text/html; charset=utf-8")
+            elif url.path == "/live/stream":
+                self.stream_live()
             elif url.path == "/relecture":
                 self.send(REVIEW_PAGE, "text/html; charset=utf-8")
             elif url.path == "/api/relecture":
@@ -459,6 +467,22 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 self.send("not found", "text/plain", 404)
         except subprocess.CalledProcessError as e:
             self.send("ffmpeg: " + e.stderr.decode(errors="replace"), "text/plain", 500)
+
+    def stream_live(self):
+        """Server-sent events of the /live page, for as long as it stays open."""
+        self.send_response(200)
+        self.send_header("Content-Type", "text/event-stream")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Accel-Buffering", "no")  # nginx passes each event on at once
+        self.end_headers()
+
+        def write(text):
+            self.wfile.write(text.encode())
+            self.wfile.flush()
+        try:
+            self.live.stream(write)
+        except (BrokenPipeError, ConnectionResetError):
+            pass  # the page was closed
 
     def share(self, start, end, joke_id, ass=None, gif=False):
         """Copies the clip (or its GIF) where the public site serves it and returns its URL. Without
@@ -613,6 +637,7 @@ PAGE = r"""<!doctype html>
   <div id="bar">
     <button id="save" disabled>Enregistrer data.csv</button>
     <a href="relecture" style="margin-left:8px">Relecture des sous-titres</a>
+    <a href="live" style="margin-left:8px">En direct</a>
     <button id="delete">Supprimer</button>
     <span id="status"></span>
   </div>
