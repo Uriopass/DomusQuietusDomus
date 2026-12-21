@@ -31,6 +31,12 @@
   #people { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 8px; }
   .who { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 9px; padding: 7px; background: var(--card); border: 1px solid var(--line); border-radius: 8px; }
   .who.gone { opacity: .5; }
+  .who.editing { border-color: var(--live); }
+  .badge { color: var(--live); font-weight: 650; }
+  #people h3 { grid-column: 1 / -1; margin: 10px 0 0; font-size: 13px; font-weight: 600; color: var(--soft); }
+  #kinds { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 8px; }
+  #kinds button { padding: 3px 10px; border: 1px solid var(--accent); border-radius: 99px; background: var(--accent); color: #fff; font: inherit; font-size: 12.5px; cursor: pointer; }
+  #kinds button[aria-pressed="false"] { background: none; border-color: var(--line); color: var(--soft); text-decoration: line-through; }
   .who.sel { border-color: var(--accent); }
   .who { cursor: pointer; }
   .shot { width: 92px; height: 52px; object-fit: cover; border-radius: 4px; background: #e8dabb; display: block; }
@@ -69,9 +75,10 @@
   <div class="chart"><div class="bars" id="bars"></div><small><span>il y a 1 h</span><span>visiteurs par minute</span><span>maintenant</span></small></div>
 </header>
 <main>
-  <section><h2>Qui est là</h2><div id="people"><p class="empty">Chargement…</p></div></section>
-  <section><h2>En ce moment</h2><button id="filter"></button><ul id="feed"></ul></section>
+  <section><h2>Qui est là</h2><div id="people"></div></section>
+  <section><h2>En ce moment</h2><div id="kinds" role="group" aria-label="Types d'événements affichés"></div><button id="filter"></button><ul id="feed"></ul></section>
   <aside>
+    <h2>Éditeurs</h2><ol id="editors"></ol>
     <h2>Blagues de l'heure</h2><ol id="top"></ol>
     <h2>D'où ils viennent</h2><ol id="sources"></ol>
     <a href="./">← Éditeur</a>
@@ -84,23 +91,88 @@ const people = new Map(), jokes = {};
 let events = [], totals = null, count = 1, skew = 0, chosen = null;
 const now = () => Date.now() / 1000 + skew;
 const VERBS = {home: "ouvre le site", page: "arrive sur", open: "déplie", play: "lance l'extrait", gif: "regarde le GIF", studio: "ouvre l'éditeur de clip",
-               render: "crée un GIF ou une vidéo", stats: "regarde les stats", characters: "regarde les personnages", shared: "Lien partagé"};
+               render: "crée un GIF ou une vidéo", editor: "ouvre l'éditeur de blagues", edit: "ouvre dans l'éditeur", save: "enregistre", stats: "regarde les stats", characters: "regarde les personnages", shared: "Lien partagé"};
 const ago = (t) => { const s = Math.max(0, now() - t); return s < 10 ? "à l'instant" : s < 60 ? `il y a ${Math.round(s)} s` : s < 3600 ? `il y a ${Math.round(s / 60)} min` : `il y a ${Math.round(s / 3600)} h`; };
 const hour = (t) => new Date(t * 1000).toLocaleTimeString("fr-FR", {timeZone: "Europe/Paris"});
 const shot = (id, cls) => jokes[id] ? `<img class="${cls}" loading="lazy" alt="" src="/images/${esc(jokes[id].image)}_preview.jpg">` : `<span class="${cls || "none"} none"></span>`;
 const link = (id) => jokes[id] ? `<a class="title" target="_blank" href="/quotes/${encodeURIComponent(id)}.html">${esc(jokes[id].title)}</a>` : "";
 const plural = (n, one, many) => `${n} ${n > 1 ? many : one}`;
 
+// Only what changed is redrawn: images that stay in place don't blink
+const set = (el, html) => { if (el._html !== html) { el._html = html; el.innerHTML = html; } };
+const EDITORS = {editor: "l'éditeur de blagues", studio: "l'éditeur de clip"};
+const online = (v) => now() - v.last < 180;
+const editing = (v) => v.editing && now() - v.editing.at < 75 ? v.editing : null;  // the editors say so every 30 s
+const minutes = (v) => Math.floor(v.active / 60);
+const lasted = (s) => s < 60 ? "moins d'une minute" : s < 3600 ? `${Math.floor(s / 60)} min` : `${Math.floor(s / 3600)} h ${String(Math.floor(s % 3600 / 60)).padStart(2, "0")}`;
+const cards = new Map(), titles = {};
+function title(key, text) {
+  titles[key] = titles[key] || document.createElement("h3");
+  titles[key].textContent = text;
+  return titles[key];
+}
+function card(v) {
+  let el = cards.get(v.id);
+  if (!el) {
+    el = document.createElement("div");
+    el.dataset.id = v.id;
+    el.innerHTML = '<div></div><div><div class="meta"></div><div class="what"></div><div class="meta"></div><div></div></div>';
+    cards.set(v.id, el);
+  }
+  const c = v.counts, at = editing(v), joke = at ? at.joke : v.now && v.now.joke, [name, what, meta, scroll] = el.lastChild.children;
+  const did = [c.open && plural(c.open, "blague", "blagues"), c.play && plural(c.play, "extrait", "extraits"), c.gif && plural(c.gif, "GIF", "GIF"), c.render && plural(c.render, "création", "créations")].filter(Boolean).join(", ");
+  el.className = `who${online(v) ? "" : " gone"}${at ? " editing" : ""}${v.id === chosen ? " sel" : ""}`;
+  set(el.firstChild, shot(joke, "shot"));
+  set(name, `<span class="name" style="color:hsl(${v.hue} 55% 32%)">${esc(v.name)}</span>${v.you ? ' <b class="you">toi</b>' : ""} · ${esc(v.device)} ${esc(v.browser)}`);
+  set(what, at ? `<span class="badge">dans ${EDITORS[at.in]}</span> ${link(at.joke)}` : v.now ? esc(VERBS[v.now.kind]) + " " + link(v.now.joke) : "fait défiler les blagues");
+  set(meta, `${online(v) ? "actif " + lasted(v.active) : ago(v.last) + ", actif " + lasted(v.active)}${did ? " · " + did : ""}${v.from ? " · via " + esc(v.from) : ""}`);
+  set(scroll, v.scroll ? `<div class="scroll" title="Descendu jusqu'à la blague ${v.scroll} sur ${count}"><i style="width:${Math.min(100, 100 * v.scroll / count)}%"></i></div>` : "");
+  return el;
+}
 function drawPeople() {
-  const list = [...people.values()].filter((v) => now() - v.last < 1800).sort((a, b) => b.last - a.last).slice(0, 40);
-  $("people").innerHTML = list.map((v) => {
-    const c = v.counts, did = [c.open && plural(c.open, "blague", "blagues"), c.play && plural(c.play, "extrait", "extraits"), c.gif && plural(c.gif, "GIF", "GIF"), c.render && plural(c.render, "création", "créations")].filter(Boolean).join(", ");
-    return `<div class="who${now() - v.last > 180 ? " gone" : ""}${v.id === chosen ? " sel" : ""}" data-id="${v.id}">${shot(v.now && v.now.joke, "shot")}<div>
-      <div class="meta"><span class="name" style="color:hsl(${v.hue} 55% 32%)">${esc(v.name)}</span>${v.you ? ' <b class="you">toi</b>' : ""} · ${esc(v.device)} ${esc(v.browser)}</div>
-      <div class="what">${v.now ? esc(VERBS[v.now.kind]) + " " + link(v.now.joke) : "fait défiler les blagues"}</div>
-      <div class="meta">${ago(v.last)}${did ? " · " + did : ""}${v.from ? " · via " + esc(v.from) : ""}</div>
-      ${v.scroll ? `<div class="scroll" title="Descendu jusqu'à la blague ${v.scroll} sur ${count}"><i style="width:${Math.min(100, 100 * v.scroll / count)}%"></i></div>` : ""}</div></div>`;
-  }).join("") || '<p class="empty">Personne depuis une demi-heure.</p>';
+  // The most active first, by whole minutes so that two people don't keep swapping places; those who left come after
+  const recent = [...people.values()].filter((v) => now() - v.last < 1800);
+  const here = recent.filter(online).sort((a, b) => minutes(b) - minutes(a) || a.first - b.first || (a.id < b.id ? -1 : 1));
+  const left = recent.filter((v) => !online(v)).sort((a, b) => b.last - a.last || (a.id < b.id ? -1 : 1)).slice(0, Math.max(10, 40 - here.length));
+  const list = [...here.map(card), ...(left.length ? [title("left", "Partis depuis moins d'une demi-heure"), ...left.map(card)] : [])];
+  if (!here.length) list.unshift(title("none", "Personne en ce moment."));
+  const box = $("people"), keep = new Set(list);
+  for (const el of [...box.children]) if (!keep.has(el)) el.remove();
+  list.forEach((el, i) => { if (box.children[i] !== el) box.insertBefore(el, box.children[i] || null); });
+  const shown = new Set(recent.map((v) => v.id));
+  for (const id of cards.keys()) if (!shown.has(id)) cards.delete(id);
+  drawEditors();
+}
+function drawEditors() {
+  if (!totals) return;
+  set($("editors"), [["editor", "Blagues"], ["studio", "Clips et GIF"]].map(([key, label]) => {
+    const inside = [...people.values()].filter((v) => editing(v) && v.editing.in === key), last = totals.opened[key];
+    return `<li><span>${label}</span>${inside.length ? `<b class="badge">${inside.map((v) => v.you ? "toi" : esc(v.name)).join(", ")}</b>` : `<span class="empty">${last ? "ouvert " + ago(last) : "pas ouvert aujourd'hui"}</span>`}</li>`;
+  }).join(""));
+}
+// The kinds of events that can be hidden; the choice is kept in this browser
+const KINDS = [["Déplie", ["open"]], ["Arrivées", ["home", "page", "shared"]], ["Extraits", ["play"]], ["GIF", ["gif"]],
+               ["Éditeurs", ["studio", "render", "editor", "edit", "save"]], ["Stats", ["stats", "characters"]]];
+let hidden = new Set();
+try { hidden = new Set(JSON.parse(localStorage.getItem("liveHidden") || "[]")); } catch (e) {}
+const isHidden = (e) => KINDS.some(([label, kinds]) => hidden.has(label) && kinds.includes(e.kind));
+function drawKinds() {
+  $("kinds").innerHTML = KINDS.map(([label]) => `<button aria-pressed="${!hidden.has(label)}" title="${hidden.has(label) ? "Afficher" : "Masquer"}">${label}</button>`).join("");
+}
+$("kinds").onclick = (e) => {
+  const i = [...$("kinds").children].indexOf(e.target.closest("button"));
+  if (i < 0) return;
+  const label = KINDS[i][0];
+  if (!hidden.delete(label)) hidden.add(label);
+  try { localStorage.setItem("liveHidden", JSON.stringify([...hidden])); } catch (e) {}
+  drawKinds(); $("kinds").children[i].focus(); drawFeed();
+};
+drawKinds();
+// Keeps the latest of each kind, so that hiding the frequent ones doesn't leave the list empty
+function trim(list) {
+  if (list.length < 2000) return list;
+  const n = {};
+  return list.reverse().filter((e) => (n[e.kind] = (n[e.kind] || 0) + 1) <= 150).reverse();
 }
 function row(e, fresh) {
   const v = people.get(e.vid);
@@ -108,11 +180,18 @@ function row(e, fresh) {
   const via = e.from ? (e.kind === "shared" ? " sur " : " depuis ") + esc(e.from) : "";
   return `<li${fresh ? ' class="new"' : ""}><time>${hour(e.at)}</time>${shot(e.joke, "")}<div><p>${who}${esc(VERBS[e.kind] || e.kind)}${via}</p><p>${link(e.joke)}</p></div></li>`;
 }
-function drawFeed(fresh = new Set()) {
-  const list = events.filter((e) => !chosen || e.vid === chosen).slice(-100).reverse();
-  $("feed").innerHTML = list.map((e) => row(e, fresh.has(e.n))).join("") || '<li><p class="empty">Rien encore.</p></li>';
+const wanted = (e) => (!chosen || e.vid === chosen) && !isHidden(e);
+function drawFeed() {
+  $("feed").innerHTML = events.filter(wanted).slice(-100).reverse().map((e) => row(e)).join("") || '<li class="nothing"><p class="empty">Rien encore.</p></li>';
   $("filter").classList.toggle("on", !!chosen);
   if (chosen) $("filter").textContent = `Seulement ${people.get(chosen)?.name || ""} · tout afficher`;
+}
+function addToFeed(fresh) {
+  const list = fresh.filter(wanted);
+  if (!list.length) return;
+  $("feed").querySelector(".nothing")?.remove();
+  $("feed").insertAdjacentHTML("afterbegin", list.reverse().map((e) => row(e, true)).join(""));
+  while ($("feed").children.length > 100) $("feed").lastChild.remove();
 }
 function drawTotals() {
   const c = totals.counts, max = Math.max(4, ...totals.minutes);
@@ -121,18 +200,18 @@ function drawTotals() {
   $("stats").innerHTML = [[totals.hour, "cette heure"], [totals.today, "aujourd'hui"], [c.open || 0, "blagues dépliées"], [c.play || 0, "extraits lancés"], [(c.gif || 0), "GIF vus"], [c.render || 0, "créations"]]
     .map(([n, t]) => `<div><b>${n.toLocaleString("fr-FR")}</b><span>${t}</span></div>`).join("");
   $("bars").innerHTML = totals.minutes.map((n, i) => `<i style="height:${100 * n / max}%" title="${hour(now() - (59 - i) * 60).slice(0, 5)} : ${plural(n, "visiteur", "visiteurs")}"></i>`).join("");
-  $("top").innerHTML = totals.top.map(([id, n]) => `<li>${link(id)}<b>${n}</b></li>`).join("") || '<li class="empty">Rien encore</li>';
-  $("sources").innerHTML = totals.sources.map(([s, n]) => `<li><span>${esc(s)}</span><b>${n}</b></li>`).join("") || '<li class="empty">Accès directs</li>';
+  set($("top"), totals.top.map(([id, n]) => `<li>${link(id)}<b>${n}</b></li>`).join("") || '<li class="empty">Rien encore</li>');
+  set($("sources"), totals.sources.map(([s, n]) => `<li><span>${esc(s)}</span><b>${n}</b></li>`).join("") || '<li class="empty">Accès directs</li>');
 }
 function take(data, all) {
   if (all) { people.clear(); events = []; }
   skew = data.now - Date.now() / 1000;
   Object.assign(jokes, data.jokes);
   data.visitors.forEach((v) => people.set(v.id, v));
-  events = events.concat(data.events).slice(-400);
+  events = trim(events.concat(data.events));
   totals = data.totals; count = data.count;
   drawPeople(); drawTotals();
-  if (all || data.events.length) drawFeed(all ? undefined : new Set(data.events.map((e) => e.n)));
+  if (all) drawFeed(); else addToFeed(data.events);
 }
 $("people").onclick = (e) => {
   const card = e.target.closest(".who");

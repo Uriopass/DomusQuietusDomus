@@ -429,6 +429,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
                     self.send(f.read(), "text/html; charset=utf-8")
             elif url.path == "/live/stream":
                 self.stream_live()
+            elif url.path == "/api/ping":  # the page says it is in use: tools/live.py reads it in the access log
+                self.send("", "text/plain")
             elif url.path == "/relecture":
                 self.send(REVIEW_PAGE, "text/html; charset=utf-8")
             elif url.path == "/api/relecture":
@@ -767,7 +769,15 @@ function select(r) {
   $("clip").hidden = true; $("clip").removeAttribute("src");
   showFrame();
   render();
+  ping();
 }
+
+// Tells the live page which joke is open here: when it changes, and every 30 s while someone is at it
+let lastInput = Date.now();
+for (const type of ["pointerdown", "pointermove", "keydown"]) window.addEventListener(type, () => { lastInput = Date.now(); }, {passive: true});
+const ping = (bye) => sel && fetch(`api/ping?id=${encodeURIComponent(sel.ID)}${bye ? "&bye=1" : ""}`, {cache: "no-store", keepalive: true}).catch(() => {});
+setInterval(() => { if (!document.hidden && Date.now() - lastInput < 120000) ping(); }, 30000);
+window.addEventListener("pagehide", () => ping(true));
 
 const near = (a, b) => transcript.filter((s) => s.start >= a && s.start <= b);
 

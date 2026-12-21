@@ -300,6 +300,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_GET(self):
+        if self.path.startswith("/ping"):  # the open editor says it is in use: tools/live.py reads it in the access log
+            self.send_response(204)
+            self.send_header("Cache-Control", "no-store")
+            return self.end_headers()
         m = re.fullmatch(r"/job/([\w-]{8,32})", self.path)
         with lock:
             job = jobs.get(m.group(1)) if m else None

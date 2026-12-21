@@ -5,7 +5,9 @@ address and a browser, shown under a made-up name; addresses never leave this mo
 - the main page or a joke's page opened, and from where (the site that linked to it);
 - a joke expanded on the main page: its full-size screenshot loads only then;
 - a clip played, a GIF shown, the clip editor opened, a GIF or video made there;
-- how far down the main page they are: the small screenshots load as they scroll.
+- how far down the main page they are: the small screenshots load as they scroll;
+- the joke editor opened, a joke edited or saved there: only it asks for a password, so its lines have a user.
+Both editors work without requests, so their pages also ping every 30 s while someone is using them.
 The log doesn't show what stays in the browser: searches, filters, and anything already in its cache.
 Bots and vulnerability scanners are left out. The log holds every site of the server without its
 name, so "/" counts only once the same visitor loads something of this site.
@@ -32,8 +34,10 @@ BOTS = re.compile(r"bot|crawl|spider|slurp|scrap|curl|wget|python|java|go-http|o
                   r"read-aloud|http|scan|monitor|^-?$", re.I)
 SCANS = re.compile(r"\.(env|php|git|aws|sql|bak|ya?ml|vite)\b|/wp-|/config\.json|asset-manifest|/cgi-bin|/admin|/\.", re.I)
 ONLINE = 180           # seconds without a request before someone is considered gone
+PAUSE, LEFT = 60, 1800  # the most a gap between two requests counts as active time, and a gap that starts a new visit
+SHOWN_PER_KIND = 100   # events of each kind sent when the page opens, so that it can hide some kinds
 KEPT_EVENTS = 4000
-SHOWN_EVENTS, SHOWN_VISITORS = 150, 60
+SHOWN_VISITORS = 60
 MAX_BACKLOG = 150 * 1024 * 1024
 
 FIRST = """Tele Cafe Turbo Pata Moustach Fromag Saucis Roman Papyr Pyramid Croco Scarab Sesterc Menhir Cata
@@ -59,6 +63,7 @@ class Live:
         self.minutes = collections.defaultdict(set)
         self.banned, self.misses = set(), collections.Counter()
         self.next_event, self.version, self.day, self.ready = 1, 0, None, False
+        self.opened = {"editor": None, "studio": None}  # the last time each editor was opened
         self.jokes, self.images, self.order, self.jokes_mtime = {}, {}, {}, None
         self.started = False
 
@@ -119,7 +124,7 @@ class Live:
         v = self.visitors.get(vid)
         if path.startswith("/editeur"):
             if user != "-":
-                self.visitor(vid, ip, agent, at)["you"] = True
+                self.feed_editor(self.visitor(vid, ip, agent, at), path, method, target, at)
             return
         event = None
         own = ours or v is not None and v["known"]
@@ -151,6 +156,14 @@ class Live:
             event = {"kind": "play" if clip.group(2) == "mp4" else "gif", "joke": clip.group(1)}
         elif studio:
             event = {"kind": "studio", "joke": studio.group(1)}
+        elif path == "/api/clip/ping":
+            if v is None or not v["known"]:
+                return
+            query = urllib.parse.parse_qs(target.partition("?")[2])
+            joke = query.get("id", [""])[0]
+            v["editing"] = None if "bye" in query or joke not in self.jokes else {"in": "studio", "joke": joke, "at": at}
+            if v["editing"]:
+                event = {"kind": "studio", "joke": joke}
         elif path == "/api/clip/render" and method == "POST":
             event = {"kind": "render", "joke": v["studio"] if v else None}
         elif own and re.fullmatch(r"/(stats|personnages)/?(index\.html)?", path):
@@ -163,12 +176,41 @@ class Live:
         self.touch(v, at)
         if event["kind"] == "studio":
             v["studio"] = event["joke"]
+        self.once(v, event, at)
+
+    def once(self, v, event, at):
+        """Adds a visitor's event, unless they just did the same thing."""
         # Videos load in several requests, and the same thing twice in a row is one action
         key = (event["kind"], event.get("joke"))
-        if at - v["done"].get(key, 0) < (20 if event["kind"] == "render" else 600):
+        if at - v["done"].get(key, 0) < {"render": 20, "save": 5}.get(event["kind"], 600):
             return
         v["done"][key] = at
-        self.add(dict(event, at=at, vid=vid))
+        if event["kind"] in self.opened:
+            self.opened[event["kind"]] = at
+        self.add(dict(event, at=at, vid=v["id"]))
+
+    def feed_editor(self, v, path, method, target, at):
+        """A request of the joke editor. This live page is part of it, but watching isn't editing."""
+        v["you"] = True
+        if path.startswith("/editeur/live"):
+            return
+        v["known"] = True
+        v["pending"] = None
+        self.touch(v, at)
+        query = urllib.parse.parse_qs(target.partition("?")[2])
+        if "bye" in query:
+            v["editing"] = None
+            return
+        before = v["editing"] if v["editing"] and v["editing"]["in"] == "editor" else {}
+        joke = query.get("id", [None])[0]
+        joke = joke if joke in self.jokes else before.get("joke")
+        v["editing"] = {"in": "editor", "joke": joke, "at": at}
+        if path in ("/editeur/", "/editeur/relecture"):
+            self.once(v, {"kind": "editor"}, at)
+        elif path == "/editeur/api/ping" and joke:
+            self.once(v, {"kind": "edit", "joke": joke}, at)
+        elif method == "POST" and path.startswith("/editeur/api/"):
+            self.once(v, {"kind": "save", "joke": joke}, at)
 
     def visitor(self, vid, ip, agent, at, known=False):
         v = self.visitors.get(vid)
@@ -177,7 +219,7 @@ class Live:
             system, browser = device(agent)
             v = self.visitors[vid] = {"id": vid, "ip": ip, "name": re.sub(r"(.)\1\1", r"\1\1", FIRST[n % len(FIRST)] + LAST[n // 97 % len(LAST)]), "hue": n % 360,
                                       "device": system, "browser": browser, "first": at, "last": at, "known": False, "you": False,
-                                      "seen": set(), "scroll": 0, "from": "", "studio": None, "done": {}, "now": None,
+                                      "seen": set(), "scroll": 0, "from": "", "studio": None, "editing": None, "active": 0, "done": {}, "now": None,
                                       "counts": collections.Counter(), "pending": None, "home_at": 0, "version": 0}
         if known and not v["known"]:
             v["known"] = True
@@ -194,6 +236,8 @@ class Live:
             self.add(dict(event, vid=v["id"]))
 
     def touch(self, v, at):
+        gap = max(0, at - v["last"])
+        v["active"] = 0 if gap > LEFT else v["active"] + min(gap, PAUSE)
         v["last"] = max(v["last"], at)
         self.version += 1
         v["version"] = self.version
@@ -243,7 +287,7 @@ class Live:
     # ------------------------------------------------------------------ what the page gets
 
     def public_visitor(self, v):
-        return {k: v[k] for k in ("id", "name", "hue", "device", "browser", "first", "last", "you", "scroll", "from", "now")} | {
+        return {k: v[k] for k in ("id", "name", "hue", "device", "browser", "first", "last", "you", "scroll", "from", "now", "active", "editing")} | {
             "seen": len(v["seen"]), "counts": dict(v["counts"])}
 
     def totals(self):
@@ -259,16 +303,25 @@ class Live:
         return {"online": sum(now - v["last"] < ONLINE for v in people), "hour": sum(now - v["last"] < 3600 for v in people),
                 "today": len(people), "counts": dict(today),
                 "minutes": [len(self.minutes.get(m, ())) for m in range(minute - 59, minute + 1)],
-                "top": top.most_common(8),
+                "top": top.most_common(8), "opened": self.opened,
                 "sources": collections.Counter(e["from"] for e in hour if e.get("from") and e["kind"] != "shared").most_common(6)}
 
     def snapshot(self, after=None):
         """Everything the page shows, or what changed after a version: {version, now, events, visitors, totals, jokes}."""
-        events = [e for e in self.events if after is None or e["n"] > after[1]][-SHOWN_EVENTS:]
+        events, kinds = [], collections.Counter()
+        for e in reversed(self.events):
+            if after is not None and e["n"] <= after[1]:
+                break
+            kinds[e["kind"]] += 1
+            if kinds[e["kind"]] <= SHOWN_PER_KIND:
+                events.append(e)
+        events.reverse()
         visitors = [v for v in self.visitors.values() if v["known"] and (after is None or v["version"] > after[0])]
         visitors = sorted(visitors, key=lambda v: -v["last"])[:SHOWN_VISITORS]
+        named = {v["id"] for v in visitors}  # and whoever did the events shown
+        visitors += [self.visitors[i] for i in {e.get("vid") for e in events} - named if i in self.visitors]
         totals = self.totals()
-        ids = {e.get("joke") for e in events} | {(v["now"] or {}).get("joke") for v in visitors} | {j for j, _ in totals["top"]}
+        ids = {e.get("joke") for e in events} | {(v[k] or {}).get("joke") for v in visitors for k in ("now", "editing")} | {j for j, _ in totals["top"]}
         return {"now": time.time(), "events": events, "visitors": [self.public_visitor(v) for v in visitors], "totals": totals,
                 "count": len(self.jokes), "jokes": {i: self.jokes[i] for i in ids if i in self.jokes}}
 

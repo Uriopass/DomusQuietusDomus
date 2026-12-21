@@ -1084,6 +1084,12 @@
 
     // ---------------------------------------- open / close ------------------------------------------
 
+    // Tells the site's live page that the editor is in use: at opening, every 30 s of use, and at closing
+    let lastInput = 0;
+    for (const type of ['pointerdown', 'pointermove', 'keydown']) window.addEventListener(type, () => { lastInput = Date.now(); }, {passive: true});
+    const ping = (id, bye) => fetch(`${API}/ping?id=${encodeURIComponent(id)}${bye ? '&bye=1' : ''}`, {cache: 'no-store', keepalive: true}).catch(() => {});
+    const pingIfUsed = (id) => { if (!document.hidden && Date.now() - lastInput < 120000) ping(id); };
+
     function close() {
         if (!S) return;
         if (S.touched && !S.result && !confirm('Fermer sans créer le GIF ? Tes modifications seront perdues.')) return;
@@ -1091,6 +1097,8 @@
         S = null;
         cancelAnimationFrame(me.raf);
         clearTimeout(me.gifTimer);
+        clearInterval(me.pingTimer);
+        ping(me.id, true);
         me.abort.abort();
         me.el.low.pause();
         me.el.high.pause();
@@ -1253,10 +1261,12 @@
             error: $('.st-error'), create: $('.st-create'), createLabel: $('.st-create-label'), doneInfo: $('.st-done-info'),
             save: $('.st-save'), shareBtn: $('.st-share'),
         };
-        S = {root, el, opener, filename: filename || id + '.gif', abort: new AbortController(), opts: {...DEFAULTS},
+        S = {root, el, opener, id, filename: filename || id + '.gif', abort: new AbortController(), opts: {...DEFAULTS},
              lines: [], screens: [], playing: false, muted: false, highReady: false, highProgress: null, result: null, view: 'preview',
              video: el.low, touched: false, start: 0, end: 1};
         const me = S;
+        ping(id);
+        me.pingTimer = setInterval(() => pingIfUsed(id), 30000);
         if (poster) el.low.poster = poster;  // already loaded: shows at once, until the video starts
         window.addEventListener('keydown', onKey);
         window.addEventListener('resize', onResize);
