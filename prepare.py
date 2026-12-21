@@ -447,6 +447,85 @@ def updateViews(path='views.json') -> dict:
     return views
 
 
+ACTION_LINE = re.compile(
+    r'^(\S+) \S+ \S+ \[(\d{2})/(\w{3})/(\d{4}):[^\]]*\] "GET (/\S+)[^"]*" (\d{3}) \S+ "([^"]*)" "([^"]*)"')
+ACTION_PATH = re.compile(r'/extraits/(\w+?)_[^/?]*\.(mp4|gif)|/gif/(\w+)\.gif|/images/(\d+(?:f\d+)?)\.jpg')
+# Someone doing more than this in one day is a script downloading everything.
+MAX_ACTIONS_PER_VISITOR_PER_DAY = 400
+
+
+def updateActions(data: [dict], path='actions.json') -> dict:
+    """Count what visitors do with the jokes from the nginx access logs into actions.json, like
+    updateViews: {"2026-12-21": {"147": {"open": 12, "play": 5, "gif": 1}}}, once per visitor (IP),
+    joke and day. "open" is a joke expanded on the main page (its full screenshot loads only then),
+    "play" its clip started, "both" the two by the same visitor, "gif" its GIF shown."""
+    try:
+        with open(path, 'r', encoding='utf8') as file:
+            actions = json.load(file)
+    except (OSError, ValueError):
+        actions = {}
+    joke_of_image = {}
+    for datum in data:
+        joke_of_image.setdefault(datum['image_name'], datum['id'])
+
+    done = collections.defaultdict(set)  # (visitor, day) -> {(joke, action)}
+    readers = set()  # (visitor, day) who loaded a page: robots fetch the clips alone, from many addresses
+    for log_file in sorted(glob.glob(os.environ.get('NGINX_LOGS', '/var/log/nginx/access.log*'))):
+        opener = gzip.open if log_file.endswith('.gz') else open
+        try:
+            with opener(log_file, 'rt', encoding='utf8', errors='replace') as file:
+                for line in file:
+                    if '"GET / ' in line or '"GET /quotes/' in line or '"GET /images/' in line or '"GET /assets/' in line:
+                        readers.add((line.split(' ', 1)[0], line[line.find('[') + 1:][:11]))
+                    if '/extraits/' not in line and '/gif/' not in line and '/images/' not in line or '_preview' in line:
+                        continue
+                    match = ACTION_LINE.match(line)
+                    if not match or match.group(6) not in ('200', '206', '304') or match.group(3) not in MONTHS:
+                        continue
+                    ip, day, month, year, url, _, referer, agent = match.groups()
+                    target = ACTION_PATH.match(url)
+                    if not target or BOT_AGENTS.search(agent) or SHARE_AGENTS.search(agent):
+                        continue
+                    # Scripts downloading every clip pass for browsers, but come from no page
+                    if not re.match(r'https?://domusquietusdomus\.douady\.paris/(?!editeur)', referer):
+                        continue
+                    clip, kind, gif, image = target.groups()
+                    if image:  # on a joke's own page, the screenshot loads by itself
+                        if urllib.parse.urlparse(referer).path != '/':
+                            continue
+                        clip, kind = joke_of_image.get(image), 'open'
+                    if clip or gif:
+                        done[(ip, f'{day}/{month}/{year}')].add(
+                            (clip or gif, {'mp4': 'play', 'open': 'open'}.get(kind, 'gif')))
+        except OSError:
+            continue
+
+    days = {}
+    for (ip, log_date), what in done.items():
+        day, month, year = log_date.split('/')
+        date = f'{year}-{MONTHS[month]:02d}-{day}'
+        if date < CLIPS_SINCE or (ip, log_date) not in readers or len(what) > MAX_ACTIONS_PER_VISITOR_PER_DAY:
+            continue
+        # "both": expanded and played by the same visitor, as a clip can also be played from its own page
+        for joke, kind in what | {(joke, 'both') for joke, kind in what if kind == 'open' and (joke, 'play') in what}:
+            counts = days.setdefault(date, {}).setdefault(joke, {})
+            counts[kind] = counts.get(kind, 0) + 1
+
+    def total(day):
+        return sum(sum(counts.values()) for counts in day.values())
+
+    for date, day in days.items():
+        if total(day) >= total(actions.get(date, {})):  # the oldest log file can start mid-day
+            actions[date] = day
+    if days:
+        with open(path, 'w', encoding='utf8') as file:
+            json.dump(actions, file, sort_keys=True)
+    return actions
+
+
+CLIPS_SINCE = '2026-11-10'  # the day after clips came to the site
+
+
 def frenchDate(iso_date: str) -> str:
     year, month, day = map(int, iso_date.split('-'))
     return f"{'1er' if day == 1 else day} {MONTHS_FR[month - 1]} {year}"
@@ -524,28 +603,61 @@ def genTopViewed(data: [dict], views: dict) -> str:
             totals[quote_id] += view_count
             shares[quote_id] += share_count
 
+    asides = {quote_id: f'{n} partage{"s" if n > 1 else ""}' for quote_id, n in shares.items() if n}
+    return genStatSection(title, '', genRanking(data, totals.most_common(), asides))
+
+
+def genRanking(data: [dict], ranking: [tuple], asides: dict = {}, limit: int = 15, unit: str = '') -> str:
+    """Jokes from the most to the least. ranking = [(joke id, value)], best first."""
     by_id = {datum['id']: datum for datum in data}
-    ranked = [quote_id for quote_id, _ in totals.most_common() if quote_id in by_id][:15]
-    top = totals[ranked[0]] if ranked else 1
+    ranking = [(quote_id, value) for quote_id, value in ranking if quote_id in by_id][:limit]
     rows = ''
-    for rank, quote_id in enumerate(ranked, 1):
+    for rank, (quote_id, value) in enumerate(ranking, 1):
         datum = by_id[quote_id]
-        share_html = ''
-        if shares[quote_id]:
-            share_html = f'<span class="top-shares">{shares[quote_id]} partage{"s" if shares[quote_id] > 1 else ""}</span>'
+        aside = f'<span class="top-shares">{asides[quote_id]}</span>' if quote_id in asides else ''
         rows += f"""
     <a class="top-quote" href="/quotes/{quote_id}.html">
         <span class="top-rank">{rank}</span>
         <span class="quote-timecode">{datum['timecode']}</span>
         <span class="top-title">{quoteTitle(datum)}</span>
-        {share_html}
-        <span class="top-count"><span class="top-bar" style="width: {100 * totals[quote_id] / top:.1f}%"></span>{totals[quote_id]}</span>
+        {aside}
+        <span class="top-count"><span class="top-track"><span class="top-bar" style="width: {100 * value / max(1, ranking[0][1]):.1f}%"></span></span>{value}{unit}</span>
     </a>"""
+    return f'<div class="top-quotes">{rows}\n</div>'
 
-    return genStatSection(title, '', f'<div class="top-quotes">{rows}\n</div>')
+
+def genTopActions(data: [dict], actions: dict) -> str:
+    """The clips most played, the GIFs most seen, the jokes most expanded (see updateActions)."""
+    totals = collections.defaultdict(collections.Counter)
+    for day in actions.values():
+        for quote_id, counts in day.items():
+            for kind, n in counts.items():
+                totals[kind][quote_id] += n
+    if not totals['play']:
+        return ''
+    opens, plays = totals['open'], totals['play']
+    since = f'Depuis le {frenchDate(min(actions))}'
+    content = genStatSection('Les extraits les plus lancés',
+                             f"{since}, {sum(plays.values())} extraits lancés. Chaque visiteur compte une fois par jour et par blague.",
+                             genRanking(data, plays.most_common()))
+    # Among jokes expanded often enough for a percentage to mean something
+    enough = max(10, sorted(opens.values())[len(opens) // 2] if opens else 0)
+    rates = sorted(((q, round(100 * totals['both'][q] / n)) for q, n in opens.items() if n >= enough),
+                   key=lambda r: (-r[1], -opens[r[0]]))
+    if len(rates) >= 10:
+        content += genStatSection('Les extraits irrésistibles',
+                                  f"Parmi ceux qui déplient la blague, combien lancent l'extrait (blagues dépliées au moins {enough} fois).",
+                                  genRanking(data, rates, {q: f'dépliée {opens[q]} fois' for q, _ in rates}, 10, '\u202f%'))
+    if opens:
+        content += genStatSection('Les blagues les plus dépliées',
+                                  "Celles du début du film partent avec un avantage : ce sont les premières de la liste.",
+                                  genRanking(data, opens.most_common(), limit=10))
+    if sum(n >= 3 for n in totals['gif'].values()) >= 5:  # below that, the ranking means nothing yet
+        content += genStatSection('Les GIF les plus regardés', '', genRanking(data, totals['gif'].most_common(), limit=10))
+    return content
 
 
-def genStatsPage(data: [dict], views: dict, characters: [dict]):
+def genStatsPage(data: [dict], views: dict, actions: dict, characters: [dict]):
     count = len(data)
     tag_count = collections.Counter(tag for datum in data for tag in datum['tags'])
     character_tags = [(tag, n) for tag, n in tag_count.most_common() if tag not in CATEGORY_TAGS]
@@ -556,6 +668,7 @@ def genStatsPage(data: [dict], views: dict, characters: [dict]):
                f'{round(FILM_LENGTH_SECONDS / count)} secondes. On y croise {tag_count["référence"]} références et '
                f'<a href="/personnages/">{on_screen} personnages</a>.</p>')
 
+    content += genTopActions(data, actions)
     content += genTopViewed(data, views)
 
     # Characters
@@ -626,7 +739,7 @@ def genStatsPage(data: [dict], views: dict, characters: [dict]):
                               genBars(rows, 'blagues'))
 
     writePage('stats', 'Statistiques', content,
-              "Statistiques sur les blagues d'Astérix et Obélix : Mission Cléopâtre : les plus vues, les personnages "
+              "Statistiques sur les blagues d'Astérix et Obélix : Mission Cléopâtre : les plus vues, les extraits les plus lancés, les personnages "
               "les plus cités, les types de blagues.")
 
 
@@ -775,8 +888,12 @@ def genExtraPages(data: [dict], release: bool):
     if not views and os.path.exists('views.json'):
         with open('views.json', 'r', encoding='utf8') as file:
             views = json.load(file)
+    actions = updateActions(data) if release else {}
+    if not actions and os.path.exists('actions.json'):
+        with open('actions.json', 'r', encoding='utf8') as file:
+            actions = json.load(file)
     characters = parseCharacters()
-    genStatsPage(data, views, characters)
+    genStatsPage(data, views, actions, characters)
     genCharactersPage(data, characters)
 
 

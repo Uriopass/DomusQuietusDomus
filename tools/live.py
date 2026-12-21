@@ -145,6 +145,8 @@ class Live:
                 return
             if joke and "/quotes/" not in referer:  # on a joke's own page it loads by itself
                 event = {"kind": "open", "joke": joke}
+        elif clip and (v is None or not v["known"]):
+            return  # robots fetch the clips alone, without ever loading a page
         elif clip:
             event = {"kind": "play" if clip.group(2) == "mp4" else "gif", "joke": clip.group(1)}
         elif studio:

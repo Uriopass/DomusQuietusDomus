@@ -619,17 +619,21 @@ a {
     display: flex;
     align-items: center;
     justify-content: flex-end;
-    width: 90px;
+    width: 100px;
     flex-shrink: 0;
     font-family: monospace;
 }
 
+.top-track {
+    width: 55px;
+    margin-right: auto;
+}
+
 .top-bar {
+    display: block;
     height: 10px;
-    margin-right: 8px;
     background-color: #c8962e;
     border-radius: 0 4px 4px 0;
-    max-width: 55px;
 }
 
 /* Jokes along the film */
