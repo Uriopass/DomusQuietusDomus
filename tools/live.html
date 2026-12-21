@@ -77,12 +77,61 @@
   .empty { color: var(--soft); }
   #filter { display: none; margin-bottom: 8px; padding: 5px 9px; border: 1px solid var(--accent); border-radius: 6px; background: var(--card); font: inherit; cursor: pointer; }
   #filter.on { display: inline-block; }
+  nav { display: flex; gap: 4px; padding: 10px 20px 0; border-bottom: 1px solid var(--line); }
+  nav button { padding: 7px 14px; border: 1px solid transparent; border-bottom: 0; border-radius: 8px 8px 0 0; background: none; color: var(--soft); font: inherit; font-size: 15px; cursor: pointer; }
+  nav button[aria-selected="true"] { margin-bottom: -1px; border-color: var(--line); background: var(--bg); color: var(--ink); font-weight: 650; }
+  nav a { margin-left: auto; align-self: center; color: var(--soft); }
+  [hidden] { display: none !important; }
+  #general { max-width: 1180px; padding: 16px 20px 40px; }
+  .period { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 14px; }
+  .period h2 { min-width: 170px; margin: 0; font-size: 26px; text-align: center; }
+  .period button { padding: 5px 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); color: var(--ink); font: inherit; cursor: pointer; }
+  .period button:disabled { opacity: .35; cursor: default; }
+  .period button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent); color: #fff; }
+  .period .gap { width: 14px; }
+  #tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(132px, 1fr)); gap: 8px; margin-bottom: 18px; }
+  #tiles button { padding: 9px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: inherit; font: inherit; text-align: left; cursor: pointer; }
+  #tiles button[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+  #tiles b { display: block; font-size: 24px; line-height: 1.15; }
+  #tiles span { color: var(--soft); font-size: 12.5px; }
+  .plot { position: relative; display: grid; grid-template-columns: 40px minmax(0, 1fr); margin-bottom: 4px; }
+  .axis { position: relative; color: var(--soft); font-size: 11.5px; font-variant-numeric: tabular-nums; }
+  .axis span { position: absolute; right: 7px; transform: translateY(50%); }
+  .columns { position: relative; display: flex; height: 210px; border-bottom: 1px solid var(--soft); }
+  .columns hr { position: absolute; left: 0; right: 0; margin: 0; border: 0; border-top: 1px solid var(--line); }
+  .column { position: relative; flex: 1; display: flex; align-items: end; justify-content: center; padding: 0 1px; border: 0; background: none; font: inherit; }
+  .column i { width: 100%; max-width: 34px; background: var(--accent); border-radius: 4px 4px 0 0; }
+  .column:is(:hover, :focus-visible) { background: rgb(168 72 26 / .1); outline: none; }
+  .column.none { background: repeating-linear-gradient(135deg, transparent 0 5px, rgb(117 104 79 / .13) 5px 6px); }
+  .names { grid-column: 2; display: flex; color: var(--soft); font-size: 11.5px; font-variant-numeric: tabular-nums; }
+  .names span { flex: 1; min-width: 0; padding-top: 3px; text-align: center; white-space: nowrap; }
+  #tip { position: fixed; z-index: 5; padding: 6px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); box-shadow: 0 3px 12px rgb(43 36 23 / .18); font-size: 13px; pointer-events: none; }
+  #tip b { display: block; font-size: 15px; }
+  #note { margin: 4px 0 24px; color: var(--soft); font-size: 12.5px; }
+  .columns3 { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr); gap: 10px 30px; align-items: start; }
+  .columns3 .plot { grid-template-columns: minmax(0, 1fr); }
+  .columns3 .columns { height: 90px; }
+  .columns3 .names { grid-column: 1; }
+  .rank { list-style: none; margin: 0 0 22px; padding: 0; }
+  .rank li { padding: 5px 0; border-bottom: 1px solid var(--line); }
+  .rank div { display: flex; justify-content: space-between; gap: 10px; }
+  .rank div > :first-child { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--ink); }
+  .rank i { display: block; height: 4px; margin-top: 3px; background: var(--bar); border-radius: 0 2px 2px 0; }
+  #days { margin-top: 6px; }
+  #days summary { color: var(--soft); cursor: pointer; }
+  #days div { overflow-x: auto; }
+  #days table { border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  #days :is(td, th) { padding: 3px 14px 3px 0; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
+  #days :is(td, th):first-child { text-align: left; }
+  @media (max-width: 860px) { .columns3 { grid-template-columns: minmax(0, 1fr); } }
   @media (max-width: 1050px) { main { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } aside { grid-column: 1 / -1; } header { grid-template-columns: auto 1fr; } .chart { grid-column: 1 / -1; justify-self: stretch; max-width: none; } }
-  @media (max-width: 680px) { main, header { grid-template-columns: minmax(0, 1fr); padding-left: 14px; padding-right: 14px; } #people { max-height: 340px; overflow-y: auto; } }
+  @media (max-width: 680px) { .period .gap { width: 100%; height: 0; } main, header { grid-template-columns: minmax(0, 1fr); padding-left: 14px; padding-right: 14px; } #people { max-height: 340px; overflow-y: auto; } }
   @media (prefers-reduced-motion: reduce) { #feed li.new { animation: none; } }
 </style>
 </head>
 <body>
+<nav role="tablist"><button role="tab" id="tabLive" aria-controls="live">En direct</button><button role="tab" id="tabGeneral" aria-controls="general">Stats générales</button><a href="./">← Éditeur</a></nav>
+<div id="live" role="tabpanel" aria-labelledby="tabLive">
 <header>
   <div class="now"><div class="big" id="online">–</div><div><h1>en ligne</h1><small><span id="state" class="off"></span><span id="stateText">connexion…</span></small></div></div>
   <div class="stats" id="stats"></div>
@@ -95,9 +144,24 @@
     <h2>Éditeurs</h2><ol id="editors"></ol>
     <h2>Blagues de l'heure</h2><ol id="top"></ol>
     <h2>D'où ils viennent</h2><ol id="sources"></ol>
-    <a href="./">← Éditeur</a>
   </aside>
 </main>
+</div>
+<section id="general" role="tabpanel" aria-labelledby="tabGeneral" hidden>
+  <div class="period"><button id="byMonth">Mois</button><button id="byYear">Année</button><span class="gap"></span>
+    <button id="before" aria-label="Période précédente">‹</button><h2 id="periodName">…</h2><button id="after" aria-label="Période suivante">›</button></div>
+  <div id="tiles"></div>
+  <h2 id="plotTitle"></h2>
+  <div class="plot"><div class="axis" id="axis"></div><div class="columns" id="columns"></div><div class="names" id="names"></div></div>
+  <p id="note"></p>
+  <div class="columns3">
+    <div><h2 id="rankTitle"></h2><ol class="rank" id="rank"></ol></div>
+    <div><h2>D'où ils viennent</h2><ol class="rank" id="from"></ol></div>
+    <div><h2>À quelle heure</h2><div class="plot"><div class="columns" id="hours"></div><div class="names" id="hourNames"></div></div><br><h2>Sur quoi</h2><ol class="rank" id="devices"></ol></div>
+  </div>
+  <details id="days"><summary>Tous les chiffres</summary><div></div></details>
+</section>
+<div id="tip" hidden></div>
 <dialog id="made"><header><h2 id="madeTitle"></h2><button id="madeClose">Fermer</button></header><div id="madeList"></div></dialog>
 <script>
 const $ = (id) => document.getElementById(id);
@@ -196,7 +260,7 @@ function showMade(list, title) {
   $("madeTitle").textContent = title;
   $("madeList").innerHTML = list.map((e) => {
     const v = people.get(e.vid), old = e.files.slice(0, -1).reverse();
-    return `<div class="made"><p><b style="color:hsl(${v ? v.hue : 30} 55% 32%)">${esc(v ? v.name : "Quelqu'un")}</b>${v && v.you ? ' <b class="you">toi</b>' : ""}, ${hour(e.at).slice(0, 5)} · ${link(e.joke)}</p>${media(e.files.at(-1))}
+    return `<div class="made"><p>${e.vid ? `<b style="color:hsl(${v ? v.hue : 30} 55% 32%)">${esc(v ? v.name : "Quelqu'un")}</b>${v && v.you ? ' <b class="you">toi</b>' : ""}, ` : new Date(e.at * 1000).toLocaleDateString("fr-FR", {day: "numeric", month: "long", timeZone: "Europe/Paris"}) + ", "}${hour(e.at).slice(0, 5)} · ${link(e.joke)}</p>${media(e.files.at(-1))}
       ${old.length ? `<details><summary>${plural(old.length, "version précédente", "versions précédentes")}</summary><template>${old.map(media).join("")}</template></details>` : ""}</div>`;
   }).join("") || '<p class="empty">Aucune création aujourd\'hui.</p>';
   for (const el of $("madeList").querySelectorAll("img, video")) el.onerror = () => { el.outerHTML = '<p class="empty">Ce fichier a été effacé depuis.</p>'; };
@@ -264,6 +328,116 @@ $("people").onclick = (e) => {
   drawPeople(); drawFeed();
 };
 $("filter").onclick = () => { chosen = null; drawPeople(); drawFeed(); };
+
+// ------------------------------------------------- Stats générales -------------------------------------------------
+// [key, tile, title of the chart, what one is, several are, title of the ranking]
+const duration = (s) => s < 60 ? `${Math.round(s)} s` : `${Math.floor(s / 60)} min ${String(Math.round(s % 60)).padStart(2, "0")}`;
+const number = (n) => n.toLocaleString("fr-FR");
+const METRICS = [
+  ["visits", "visites", "Visites", "visite", "visites", "open"],
+  ["time", "par visite", "Temps moyen par visite", "", "", "open"],
+  ["open", "blagues dépliées", "Blagues dépliées", "blague dépliée", "blagues dépliées", "open"],
+  ["play", "extraits lancés", "Extraits lancés", "extrait lancé", "extraits lancés", "play"],
+  ["gif", "GIF vus", "GIF vus", "GIF vu", "GIF vus", "gif"],
+  ["pages", "pages de blague lues", "Pages de blague lues", "page lue", "pages lues", "pages"],
+  ["made", "créations", "GIF et vidéos créés", "création", "créations", "made"],
+];
+const RANKS = {open: "Blagues les plus dépliées", play: "Extraits les plus lancés", gif: "GIF les plus vus", pages: "Pages les plus lues", made: "Créations"};
+const MONTHS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
+const capital = (s) => s[0].toUpperCase() + s.slice(1);
+let stats = null, metric = "visits", asked = "";
+const value = (d, key) => key !== "time" ? d[key] : d.visits ? d.seconds / d.visits : null;
+const written = (n, m) => n == null ? "pas de données" : m[0] === "time" ? duration(n) : `${number(n)} ${n > 1 ? m[4] : m[3]}`;
+const periodName = (p) => p.length === 4 ? p : `${capital(MONTHS[+p.slice(5, 7) - 1])} ${p.slice(0, 4)}`;
+const dayName = (k) => k.length === 7 ? periodName(k) : new Date(k + "T12:00:00Z").toLocaleDateString("fr-FR", {weekday: "long", day: "numeric", month: "long", timeZone: "UTC"});
+function step(p, by) {
+  if (p.length === 4) return String(+p + by);
+  const n = +p.slice(0, 4) * 12 + +p.slice(5, 7) - 1 + by;
+  return `${Math.floor(n / 12)}-${String(n % 12 + 1).padStart(2, "0")}`;
+}
+async function loadStats(period = "") {
+  asked = period;
+  try {
+    const res = await fetch("live/history?period=" + period, {cache: "no-store"});
+    if (!res.ok) throw new Error(res.status);
+    const data = await res.json();
+    if (asked !== period) return;  // another period was asked for since
+    stats = data;
+  } catch (e) {
+    if (!stats) $("periodName").textContent = "Indisponible";
+    $("note").textContent = "Impossible de charger les chiffres, réessaie dans un instant.";
+    return;
+  }
+  Object.assign(jokes, stats.jokes);
+  drawStats();
+}
+// Round marks for the axis: at most four above zero
+function marks(max, key) {
+  const steps = key === "time" ? [5, 10, 15, 30, 60, 120, 300, 600, 1200] : [1, 2, 5].concat(...[10, 100, 1000, 10000, 1e5].map((x) => [x, 2 * x, 5 * x])).filter((x, i, a) => a.indexOf(x) === i);
+  const by = steps.find((s) => max / s <= 4) || max / 4, list = [];
+  for (let t = by; t < max + by; t += by) list.push(t);
+  return list.length ? list : [by];
+}
+const rank = (list) => { const max = Math.max(1, ...list.map(([, n]) => n)); return list.map(([html, n]) => `<li><div>${html}<b>${number(n)}</b></div><i style="width:${100 * n / max}%"></i></li>`).join("") || '<li class="empty">Pas encore de données</li>'; };
+function drawStats() {
+  const p = stats.period, year = p.length === 4, m = METRICS.find((x) => x[0] === metric), now = stats.today.slice(0, p.length);
+  $("byMonth").setAttribute("aria-pressed", !year); $("byYear").setAttribute("aria-pressed", year);
+  $("periodName").textContent = periodName(p);
+  $("before").disabled = p <= stats.first.slice(0, p.length); $("after").disabled = p >= now;
+  $("tiles").innerHTML = METRICS.map((x) => { const n = value(stats.total, x[0]); return `<button data-metric="${x[0]}" aria-pressed="${x[0] === metric}"><b>${n == null ? "–" : x[0] === "time" ? duration(n) : number(n)}</b><span>${x[1]}</span></button>`; }).join("");
+  $("plotTitle").textContent = `${m[2]} par ${year ? "mois" : "jour"}`;
+  const values = stats.bars.map((d) => value(d, metric)), ticks = marks(Math.max(...values.map((v) => v || 0), 1), metric), top = ticks.at(-1);
+  $("axis").innerHTML = [0, ...ticks].map((t) => `<span style="bottom:${210 * t / top}px">${metric === "time" ? (t < 60 ? t + " s" : t / 60 + " min") : number(t)}</span>`).join("");
+  $("columns").innerHTML = ticks.map((t) => `<hr style="bottom:${100 * t / top}%">`).join("") + stats.bars.map((d, i) => {
+    const future = d.key > stats.today.slice(0, d.key.length);
+    return `<button class="column${values[i] == null && !future ? " none" : ""}" ${future ? "disabled" : ""} data-tip="${esc(future ? "" : `<b>${written(values[i], m)}</b>${capital(dayName(d.key))}`)}" aria-label="${future ? "" : `${dayName(d.key)} : ${written(values[i], m)}`}"${year && !future ? ` data-month="${d.key}"` : ""}>${values[i] ? `<i style="height:${100 * values[i] / top}%"></i>` : ""}</button>`;
+  }).join("");
+  $("names").innerHTML = stats.bars.map((d, i) => `<span>${year ? MONTHS[i].slice(0, i === 5 || i === 6 ? 4 : 3) : i === 0 || (i + 1) % 5 === 0 ? i + 1 : ""}</span>`).join("");
+  const missing = values.some((v, i) => v == null && stats.bars[i].key <= stats.today.slice(0, stats.bars[i].key.length));
+  $("note").textContent = (metric === "pages" ? "Une page de blague compte une fois par personne et par jour." : "Une visite, c'est une personne sur une journée : si elle revient le lendemain, ça en fait une deuxième. Robots exclus.")
+    + (missing ? ` Rayé : pas de données.${metric !== "pages" && stats.first_visits ? ` Le détail est conservé depuis le ${new Date(stats.first_visits + "T12:00:00Z").toLocaleDateString("fr-FR", {day: "numeric", month: "long", year: "numeric"})}.` : ""}` : "");
+  $("rankTitle").textContent = RANKS[m[5]];
+  $("rank").innerHTML = m[5] === "made"
+    ? stats.made.map(([id, file, at], i) => `<li><div><span><button class="see" data-file="${i}">voir</button> ${new Date(at * 1000).toLocaleDateString("fr-FR", {day: "numeric", month: "short", timeZone: "Europe/Paris"})} · ${link(id)}</span></div></li>`).join("") || '<li class="empty">Aucune création</li>'
+    : rank(stats.top[m[5]].map(([id, n]) => [link(id) || `<span>Blague ${esc(id)}</span>`, n]));
+  $("from").innerHTML = rank([...stats.sources, ...(stats.direct ? [["Direct ou inconnu", stats.direct]] : [])].sort((a, b) => b[1] - a[1]).map(([s, n]) => [`<span>${esc(s)}</span>`, n]));
+  $("devices").innerHTML = rank(stats.devices.map(([s, n]) => [`<span>${esc(s === "?" ? "Autre" : s)}</span>`, n]));
+  const most = Math.max(1, ...stats.hours);
+  $("hours").innerHTML = stats.hours.map((n, h) => `<button class="column" data-tip="${esc(`<b>${plural(n, "visite", "visites")}</b>entre ${h} h et ${h + 1} h`)}" aria-label="${h} h : ${plural(n, "visite", "visites")}">${n ? `<i style="height:${100 * n / most}%"></i>` : ""}</button>`).join("");
+  $("hourNames").innerHTML = stats.hours.map((n, h) => `<span>${h % 6 ? "" : h + " h"}</span>`).join("");
+  $("days").lastElementChild.innerHTML = `<table><tr><th>${year ? "Mois" : "Jour"}</th>${METRICS.map((x) => `<th>${x[0] === "time" ? "temps par visite" : x[1]}</th>`).join("")}</tr>${stats.bars.filter((d) => d.key <= stats.today.slice(0, d.key.length)).reverse().map((d) => `<tr><td>${dayName(d.key)}</td>${METRICS.map((x) => { const n = value(d, x[0]); return `<td>${n == null ? "–" : x[0] === "time" ? duration(n) : number(n)}</td>`; }).join("")}</tr>`).join("")}</table>`;
+}
+$("tiles").onclick = (e) => { const b = e.target.closest("button"); if (b) { metric = b.dataset.metric; drawStats(); $("tiles").querySelector(`[data-metric="${metric}"]`).focus(); } };
+$("before").onclick = () => stats && loadStats(step(stats.period, -1));
+$("after").onclick = () => stats && loadStats(step(stats.period, 1));
+$("byMonth").onclick = () => { if (stats && stats.period.length === 4) loadStats(stats.period === stats.today.slice(0, 4) ? "" : stats.period + "-12"); };
+$("byYear").onclick = () => stats && loadStats(stats.period.slice(0, 4));
+$("columns").onclick = (e) => { const b = e.target.closest("[data-month]"); if (b) loadStats(b.dataset.month); };
+$("rank").onclick = (e) => {
+  const made = stats.made[e.target.closest("[data-file]")?.dataset.file];
+  if (made) showMade([{joke: made[0], files: [made[1]], at: made[2]}], "Création");
+};
+const showTip = (e) => {
+  const b = e.target.closest?.("[data-tip]"), tip = $("tip");
+  if (!b || !b.dataset.tip) { tip.hidden = true; return; }
+  tip.innerHTML = b.dataset.tip;
+  tip.hidden = false;
+  const at = b.getBoundingClientRect(), fill = b.querySelector("i"), y = (fill || b).getBoundingClientRect()[fill ? "top" : "bottom"];
+  tip.style.left = Math.max(6, Math.min(innerWidth - tip.offsetWidth - 6, at.left + at.width / 2 - tip.offsetWidth / 2)) + "px";
+  tip.style.top = Math.max(6, y - tip.offsetHeight - 8) + "px";
+};
+for (const type of ["pointerover", "focusin", "focusout"]) $("general").addEventListener(type, type === "focusout" ? () => { $("tip").hidden = true; } : showTip);
+$("general").addEventListener("pointerleave", () => { $("tip").hidden = true; });
+function openTab(general) {
+  $("live").hidden = general; $("general").hidden = !general; $("tip").hidden = true;
+  $("tabLive").setAttribute("aria-selected", !general); $("tabGeneral").setAttribute("aria-selected", general);
+  if (general) loadStats(stats ? stats.period : "");
+}
+$("tabLive").onclick = () => { history.replaceState(null, "", "#"); openTab(false); };
+$("tabGeneral").onclick = () => { history.replaceState(null, "", "#stats"); openTab(true); };
+openTab(location.hash === "#stats");
+setInterval(() => { if (!$("general").hidden && !document.hidden && stats && !$("made").open) loadStats(stats.period); }, 300000);
+
 const state = (ok) => { $("state").className = ok ? "" : "off"; $("stateText").textContent = ok ? "en direct" : "reconnexion…"; };
 const source = new EventSource("live/stream");
 source.addEventListener("all", (e) => { state(true); take(JSON.parse(e.data), true); });

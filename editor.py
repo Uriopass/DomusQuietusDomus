@@ -34,6 +34,7 @@ import urllib.parse
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "tools"))
 import clip_subs  # noqa: E402  (subtitles and ffmpeg settings shared with the site)
+import history  # noqa: E402  (how much it is used, month by month)
 import live  # noqa: E402  (who is on the site, from nginx's log)
 
 DATA = "data.csv"
@@ -429,6 +430,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
                     self.send(f.read(), "text/html; charset=utf-8")
             elif url.path == "/live/stream":
                 self.stream_live()
+            elif url.path == "/live/history":
+                self.send(json.dumps(history.report(query.get("period", [""])[0]), ensure_ascii=False), "application/json")
             elif url.path == "/api/ping":  # the page says it is in use: tools/live.py reads it in the access log
                 self.send("", "text/plain")
             elif url.path == "/relecture":

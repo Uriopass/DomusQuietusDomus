@@ -10,3 +10,4 @@ emissions.npz
 __pycache__
 search.env
 actions.json
+daily.json

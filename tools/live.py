@@ -17,6 +17,7 @@ Usage, to try it on a log: python3 tools/live.py /var/log/nginx/access.log
 import calendar
 import collections
 import csv
+import datetime
 import hashlib
 import json
 import os
@@ -25,7 +26,9 @@ import sys
 import threading
 import time
 import urllib.parse
+import zoneinfo
 
+PARIS = zoneinfo.ZoneInfo("Europe/Paris")
 HOST = "domusquietusdomus.douady.paris"
 LINE = re.compile(r'^(\S+) \S+ (\S+) \[(\d+)/(\w+)/(\d+):(\d+):(\d+):(\d+) [^\]]*\] "(\w+) (\S+)[^"]*" (\d+) \S+ "([^"]*)" "([^"]*)"')
 MONTHS = {m: i + 1 for i, m in enumerate("Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split())}
@@ -36,7 +39,7 @@ SCANS = re.compile(r"\.(env|php|git|aws|sql|bak|ya?ml|vite)\b|/wp-|/config\.json
 ONLINE = 180           # seconds without a request before someone is considered gone
 PAUSE, LEFT = 60, 1800  # the most a gap between two requests counts as active time, and a gap that starts a new visit
 SHOWN_PER_KIND = 100   # events of each kind sent when the page opens, so that it can hide some kinds
-KEPT_EVENTS = 4000
+KEPT_EVENTS = 20000
 SHOWN_VISITORS = 60
 MAX_BACKLOG = 150 * 1024 * 1024
 
@@ -60,12 +63,14 @@ class Live:
         self.log, self.root = log, root
         self.changed = threading.Condition()
         self.visitors, self.events = {}, collections.deque(maxlen=KEPT_EVENTS)
+        self.creations = []  # the day's GIF and video events, however many events there are
         self.minutes = collections.defaultdict(set)
         self.banned, self.misses = set(), collections.Counter()
         self.next_event, self.version, self.day, self.ready = 1, 0, None, False
         self.opened = {"editor": None, "studio": None}  # the last time each editor was opened
         self.jokes, self.images, self.order, self.jokes_mtime = {}, {}, {}, None
         self.started = False
+        self.lines, self.on_day = 0, None  # called with each day that ends and its summary (tools/history.py)
 
     # ------------------------------------------------------------------ jokes
 
@@ -108,8 +113,9 @@ class Live:
         if status >= 400:
             return
         at = calendar.timegm((int(year), MONTHS[month], int(day), int(hh), int(mm), int(ss)))
-        if at // 86400 != self.day:
+        if self.day is None or at // 86400 > self.day:
             self.new_day(at)
+        self.lines += 1
         chat = CHATS.search(agent)
         quote = re.fullmatch(r"/quotes/(\w+)\.html", path)
         if chat:
@@ -144,6 +150,7 @@ class Live:
             joke = self.images.get(image.group(1))
             if image.group(2):
                 v = self.visitor(vid, ip, agent, at, known=True)
+                v["loaded"] = True
                 if joke and not re.search(r"/quotes/", referer):
                     v["seen"].add(joke)
                     v["scroll"] = max(v["scroll"], self.order.get(joke, 0) + 1)
@@ -171,7 +178,9 @@ class Live:
             event = {"kind": "stats" if "stats" in path else "characters"}
         if event is None:
             if ours or v is not None and v["known"]:
-                self.touch(self.visitor(vid, ip, agent, at, known=ours), at)
+                v = self.visitor(vid, ip, agent, at, known=ours)
+                v["loaded"] = v["loaded"] or ours
+                self.touch(v, at)
             return
         v = self.visitor(vid, ip, agent, at, known=True)
         self.touch(v, at)
@@ -197,6 +206,7 @@ class Live:
         event = v["made"]
         if event is None or event["joke"] != v["studio"] or at - event["until"] > 600:
             v["made"] = {"kind": "render", "joke": v["studio"], "at": at, "until": at, "vid": v["id"], "files": [file], "rev": 0}
+            self.creations.append(v["made"])
             return self.add(v["made"])
         event["until"] = at
         if event["files"][-1] != file:
@@ -233,7 +243,7 @@ class Live:
             system, browser = device(agent)
             v = self.visitors[vid] = {"id": vid, "ip": ip, "name": re.sub(r"(.)\1\1", r"\1\1", FIRST[n % len(FIRST)] + LAST[n // 97 % len(LAST)]), "hue": n % 360,
                                       "device": system, "browser": browser, "first": at, "last": at, "known": False, "you": False,
-                                      "seen": set(), "scroll": 0, "from": "", "studio": None, "editing": None, "made": None, "active": 0, "done": {}, "now": None,
+                                      "seen": set(), "scroll": 0, "from": "", "studio": None, "editing": None, "made": None, "active": 0, "day": None, "spent": 0, "hours": set(), "loaded": False, "opened": False, "done": {}, "now": None,
                                       "counts": collections.Counter(), "pending": None, "home_at": 0, "version": 0}
         if known and not v["known"]:
             v["known"] = True
@@ -251,7 +261,11 @@ class Live:
 
     def touch(self, v, at):
         gap = max(0, at - v["last"])
-        v["active"] = 0 if gap > LEFT else v["active"] + min(gap, PAUSE)
+        spent = 0 if gap > LEFT else min(gap, PAUSE)
+        v["active"] = v["active"] + spent if gap <= LEFT else 0
+        v["spent"] += spent
+        v["day"] = self.day
+        v["hours"].add(at // 3600)
         v["last"] = max(v["last"], at)
         self.version += 1
         v["version"] = self.version
@@ -265,6 +279,7 @@ class Live:
         v = self.visitors.get(event.get("vid"))
         if v:
             v["counts"][event["kind"]] += 1
+            v["opened"] = v["opened"] or event["kind"] in ("home", "page", "stats", "characters", "open", "play")
             v["now"] = {"kind": event["kind"], "joke": event.get("joke"), "at": event["at"]}
             if event.get("from") and not v["from"]:
                 v["from"] = event["from"]
@@ -282,15 +297,40 @@ class Live:
                 who -= gone
         self.version += 1
 
+    @staticmethod
+    def real(v):
+        """A person rather than a robot passing for a browser: those fetch a page's text without its styles
+        and images, or the same image from hundreds of addresses without a page, or every joke's page."""
+        return v["known"] and v["loaded"] and v["opened"] and (v["counts"]["page"] <= 15 or v["counts"]["open"] + v["counts"]["play"] > 0)
+
+    def summary(self):
+        """The day so far in numbers, without anything about anyone: what tools/history.py keeps."""
+        people = [v for v in self.visitors.values() if self.real(v) and not v["you"] and v["day"] == self.day]
+        counts, hours = collections.Counter(), [0] * 24
+        for v in people:
+            counts.update(v["counts"])
+            for hour in {time_in_paris(h * 3600).hour for h in v["hours"]}:
+                hours[hour] += 1
+        made = [[e["joke"], e["files"][-1], e["at"]] for e in self.creations]
+        return {"lines": self.lines, "visits": len(people), "seconds": sum(v["spent"] for v in people), "hours": hours,
+                "counts": {k: counts[k] for k in ("home", "open", "play", "gif", "studio") if counts[k]}, "made": made,
+                "sources": dict(collections.Counter(v["from"] or "" for v in people).most_common(30)),
+                "devices": dict(collections.Counter(v["device"] for v in people))}
+
     def new_day(self, at):
-        self.day = at // 86400
+        if self.on_day and self.day is not None:
+            self.on_day(self.day, self.summary())
+        self.day, self.lines, self.creations = at // 86400, 0, []
         for k in [k for k, v in self.visitors.items() if v["last"] < at - 3600]:
             del self.visitors[k]
         for v in self.visitors.values():
             v["counts"].clear()
+            v["spent"] = 0
+            v["hours"].clear()
         for minute in [m for m in self.minutes if m < at // 60 - 120]:
             del self.minutes[minute]
         self.misses.clear()
+        self.banned.clear()  # an address changes hands
 
     @staticmethod
     def source(referer):
@@ -306,7 +346,7 @@ class Live:
 
     def totals(self):
         now = time.time()
-        people = [v for v in self.visitors.values() if v["known"] and not v["you"]]
+        people = [v for v in self.visitors.values() if self.real(v) and not v["you"] and v["day"] == self.day]
         hidden = {v["id"] for v in self.visitors.values() if v["you"]}
         hour = [e for e in self.events if e["at"] > now - 3600 and e.get("vid") not in hidden]
         top = collections.Counter(e["joke"] for e in hour if e.get("joke") in self.jokes and e["kind"] in ("open", "play", "gif", "page"))
@@ -331,8 +371,8 @@ class Live:
             if kinds[e["kind"]] <= SHOWN_PER_KIND:
                 events.append(e)
         events.reverse()
-        changed = [e for e in self.events if after and e.get("rev", 0) > after[0] and e["n"] <= after[1]]
-        visitors = [v for v in self.visitors.values() if v["known"] and (after is None or v["version"] > after[0])]
+        changed = [e for e in self.creations if after and e["rev"] > after[0] and e["n"] <= after[1]]
+        visitors = [v for v in self.visitors.values() if (v["you"] and v["known"] or self.real(v)) and (after is None or v["version"] > after[0])]
         visitors = sorted(visitors, key=lambda v: -v["last"])[:SHOWN_VISITORS]
         named = {v["id"] for v in visitors}  # and whoever did the events shown
         visitors += [self.visitors[i] for i in {e.get("vid") for e in events} - named if i in self.visitors]
@@ -399,6 +439,10 @@ class Live:
                 seen, data = (self.version, self.next_event - 1), self.snapshot(seen)
             quiet = 0
             write("event: more\ndata: %s\n\n" % json.dumps(data, ensure_ascii=False))
+
+
+def time_in_paris(at):
+    return datetime.datetime.fromtimestamp(at, PARIS)
 
 
 def at_gap(a, b):

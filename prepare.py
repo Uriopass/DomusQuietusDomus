@@ -411,7 +411,7 @@ def updateViews(path='views.json') -> dict:
                         ip, day, month, year, quote_id, _, agent = match.groups()
                         date = f'{year}-{MONTHS[month]:02d}-{day}'
                         hits.append((ip, date, quote_id, agent))
-        except OSError:
+        except (OSError, EOFError):  # EOFError: being compressed right now
             continue
 
     pages_per_visitor = collections.defaultdict(set)
@@ -497,7 +497,7 @@ def updateActions(data: [dict], path='actions.json') -> dict:
                     if clip or gif:
                         done[(ip, f'{day}/{month}/{year}')].add(
                             (clip or gif, {'mp4': 'play', 'open': 'open'}.get(kind, 'gif')))
-        except OSError:
+        except (OSError, EOFError):  # EOFError: being compressed right now
             continue
 
     days = {}
@@ -668,8 +668,8 @@ def genStatsPage(data: [dict], views: dict, actions: dict, characters: [dict]):
                f'{round(FILM_LENGTH_SECONDS / count)} secondes. On y croise {tag_count["référence"]} références et '
                f'<a href="/personnages/">{on_screen} personnages</a>.</p>')
 
-    content += genTopActions(data, actions)
     content += genTopViewed(data, views)
+    content += genTopActions(data, actions)
 
     # Characters
     known = {c['tag']: c for c in characters}
@@ -892,6 +892,10 @@ def genExtraPages(data: [dict], release: bool):
     if not actions and os.path.exists('actions.json'):
         with open('actions.json', 'r', encoding='utf8') as file:
             actions = json.load(file)
+    if release:
+        sys.path.insert(0, 'tools')
+        import history
+        history.update()
     characters = parseCharacters()
     genStatsPage(data, views, actions, characters)
     genCharactersPage(data, characters)
