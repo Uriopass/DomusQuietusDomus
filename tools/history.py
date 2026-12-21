@@ -40,9 +40,14 @@ def date_of(day):
     return datetime.datetime.fromtimestamp(day * 86400, datetime.timezone.utc).strftime("%Y-%m-%d")
 
 
+def copied():
+    """When the latest copy of the statistics was made."""
+    return max((os.path.getmtime(c) for c in files.copies(DAILY)[:1]), default=None)
+
+
 def update(path=DAILY, logs=None):
     """Counts again the last days kept, and the ones since."""
-    days = load(path)
+    days = files.load_kept(path)
     since = calendar.timegm(datetime.date.fromisoformat(max(days)).timetuple()) if days else 0
     logs = [f for f in glob.glob(logs or os.environ.get("NGINX_LOGS", "/var/log/nginx/access.log*")) if os.path.getmtime(f) >= since]
     if not logs:
@@ -64,7 +69,10 @@ def update(path=DAILY, logs=None):
             continue
     if reader.day is not None:
         keep(reader.day, reader.summary())
-    files.write(path, json.dumps(days, sort_keys=True, ensure_ascii=False))
+    files.keep(path, days)
+    google = files.load_kept("google.json")
+    if google:
+        files.keep("google.json", google)
     return days
 
 
@@ -116,7 +124,7 @@ def report(period="", root="."):
     reader = live.Live(root=root)
     reader.load_jokes()
     ids = {j for c in top.values() for j, _ in c} | {m[0] for m in made}
-    return {"period": period, "today": today, "first": min([*daily, *views, *google, today]), "last_google": max(google, default=None), "first_visits": min((k for k in daily if k >= "2026"), default=None),
+    return {"period": period, "today": today, "copied": copied(), "first": min([*daily, *views, *google, today]), "last_google": max(google, default=None), "first_visits": min((k for k in daily if k >= "2026"), default=None),
             "bars": [dict(numbers(k), key=k) for k in keys], "total": numbers(period), "top": top, "made": made[:100],
             "sources": sources.most_common(TOP), "direct": direct, "devices": devices.most_common(), "hours": hours,
             "jokes": {i: reader.jokes[i] for i in ids if i in reader.jokes}}

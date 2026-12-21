@@ -392,11 +392,7 @@ def updateViews(path='views.json') -> dict:
     (IP) opening a joke page on a given day; bots and scrapers are skipped.
     A share is a chat app (WhatsApp, Discord…) fetching the link preview.
     """
-    try:
-        with open(path, 'r', encoding='utf8') as file:
-            views = json.load(file)
-    except (OSError, ValueError):
-        views = {}
+    views = files.load_kept(path)
 
     hits = []
     for log_file in sorted(glob.glob(os.environ.get('NGINX_LOGS', '/var/log/nginx/access.log*'))):
@@ -442,7 +438,7 @@ def updateViews(path='views.json') -> dict:
             views[date] = day_counts
 
     if days:
-        files.write(path, json.dumps(views, sort_keys=True))
+        files.keep(path, views)
     return views
 
 
@@ -458,11 +454,7 @@ def updateActions(data: [dict], path='actions.json') -> dict:
     updateViews: {"2026-12-21": {"147": {"open": 12, "play": 5, "gif": 1}}}, once per visitor (IP),
     joke and day. "open" is a joke expanded on the main page (its full screenshot loads only then),
     "play" its clip started, "both" the two by the same visitor, "gif" its GIF shown."""
-    try:
-        with open(path, 'r', encoding='utf8') as file:
-            actions = json.load(file)
-    except (OSError, ValueError):
-        actions = {}
+    actions = files.load_kept(path)
     joke_of_image = {}
     for datum in data:
         joke_of_image.setdefault(datum['image_name'], datum['id'])
@@ -517,7 +509,7 @@ def updateActions(data: [dict], path='actions.json') -> dict:
         if total(day) >= total(actions.get(date, {})):  # the oldest log file can start mid-day
             actions[date] = day
     if days:
-        files.write(path, json.dumps(actions, sort_keys=True))
+        files.keep(path, actions)
     return actions
 
 
