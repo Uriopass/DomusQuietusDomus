@@ -387,9 +387,11 @@ function drawStats() {
   $("byMonth").setAttribute("aria-pressed", !year); $("byYear").setAttribute("aria-pressed", year);
   $("periodName").textContent = periodName(p);
   // The server counts every 10 minutes; stopped for two weeks, days would be lost
-  const late = stats.copied || 0;
-  $("alarm").hidden = Date.now() / 1000 - late < 3 * 3600;
-  $("alarm").textContent = `⚠ Les chiffres ne sont plus enregistrés${late ? " depuis le " + new Date(late * 1000).toLocaleString("fr-FR", {day: "numeric", month: "long", hour: "2-digit", minute: "2-digit"}) : ""}. Au bout de deux semaines, des jours seraient perdus.`;
+  const age = (t) => Date.now() / 1000 - (t || 0), when = (t) => t ? " depuis le " + new Date(t * 1000).toLocaleString("fr-FR", {day: "numeric", month: "long", hour: "2-digit", minute: "2-digit"}) : "";
+  const alarms = [age(stats.copied) > 3 * 3600 && `⚠ Les chiffres ne sont plus enregistrés${when(stats.copied)}. Au bout de deux semaines, des jours seraient perdus.`,
+    age(stats.sent) > 2 * 86400 && `⚠ La sauvegarde sur Google Drive ne marche plus${when(stats.sent)}. Celles de Musidex, Calorie et GaspiCalorie utilisent la même connexion : elles sont sans doute arrêtées aussi.`].filter(Boolean);
+  $("alarm").hidden = !alarms.length;
+  $("alarm").textContent = alarms.join(" ");
   $("before").disabled = p <= stats.first.slice(0, p.length); $("after").disabled = p >= now;
   $("tiles").innerHTML = METRICS.map((x) => { const n = value(stats.total, x[0]); return `<button data-metric="${x[0]}" aria-pressed="${x[0] === metric}"><b>${n == null ? "–" : x[0] === "time" ? duration(n) : number(n)}</b><span>${x[1]}</span></button>`; }).join("");
   $("plotTitle").textContent = `${m[2]} par ${year ? "mois" : "jour"}`;
