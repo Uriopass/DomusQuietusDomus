@@ -4,6 +4,8 @@ nginx keeps two weeks of logs, so `prepare.py --stats` (every 10 minutes) adds e
 daily.json (not in git): visits, time spent, what people did, where they came from. They are counted
 by tools/live.py, with the same rules as the live page. Only totals are kept, nothing about anyone:
 so a visit is one person on one day, and someone coming back the next day is another visit.
+google.json (not in git) goes back 16 months: {"2026-12-19": [clicks, times shown]} in Google's results,
+copied by hand from Search Console (Performance, by date, pages containing the site's address).
 Jokes come from views.json and actions.json (prepare.py), which go further back for the joke pages.
 
 Usage: python3 tools/history.py [2026-12 | 2026]   (from the repo root: updates, then prints a report)
@@ -68,7 +70,7 @@ def update(path=DAILY, logs=None):
 
 def report(period="", root="."):
     """The numbers of a month ("2026-12", a bar a day) or a year ("2026", a bar a month); this month by default."""
-    daily, views, actions = (load(os.path.join(root, f)) for f in (DAILY, "views.json", "actions.json"))
+    daily, views, actions, google = (load(os.path.join(root, f)) for f in (DAILY, "views.json", "actions.json", "google.json"))
     today = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d")
     if not re.fullmatch(r"20\d\d(-(0[1-9]|1[0-2]))?", period):
         period = today[:7]
@@ -87,6 +89,8 @@ def report(period="", root="."):
             out = {"visits": sum(d["visits"] for d in seen), "seconds": sum(d["seconds"] for d in seen), "made": sum(len(d["made"]) for d in seen)}
             out.update({k: sum(d["counts"].get(k, 0) for d in seen) for k in ("open", "play", "gif")})
         out["pages"] = sum(v[0] for d in read for v in d.values()) if read else None
+        found = [d for k, d in google.items() if k.startswith(prefix)]
+        out["google"], out["shown"] = (sum(c) for c in zip(*found)) if found else (None, None)
         out["days"] = len(seen)
         return out
 
@@ -112,7 +116,7 @@ def report(period="", root="."):
     reader = live.Live(root=root)
     reader.load_jokes()
     ids = {j for c in top.values() for j, _ in c} | {m[0] for m in made}
-    return {"period": period, "today": today, "first": min([*daily, *views, today]), "first_visits": min((k for k in daily if k >= "2026"), default=None),
+    return {"period": period, "today": today, "first": min([*daily, *views, *google, today]), "last_google": max(google, default=None), "first_visits": min((k for k in daily if k >= "2026"), default=None),
             "bars": [dict(numbers(k), key=k) for k in keys], "total": numbers(period), "top": top, "made": made[:100],
             "sources": sources.most_common(TOP), "direct": direct, "devices": devices.most_common(), "hours": hours,
             "jokes": {i: reader.jokes[i] for i in ids if i in reader.jokes}}

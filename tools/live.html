@@ -340,6 +340,7 @@ const METRICS = [
   ["play", "extraits lancés", "Extraits lancés", "extrait lancé", "extraits lancés", "play"],
   ["gif", "GIF vus", "GIF vus", "GIF vu", "GIF vus", "gif"],
   ["pages", "pages de blague lues", "Pages de blague lues", "page lue", "pages lues", "pages"],
+  ["google", "clics depuis Google", "Clics depuis Google", "clic", "clics", "pages"],
   ["made", "créations", "GIF et vidéos créés", "création", "créations", "made"],
 ];
 const RANKS = {open: "Blagues les plus dépliées", play: "Extraits les plus lancés", gif: "GIF les plus vus", pages: "Pages les plus lues", made: "Créations"};
@@ -390,12 +391,14 @@ function drawStats() {
   $("axis").innerHTML = [0, ...ticks].map((t) => `<span style="bottom:${210 * t / top}px">${metric === "time" ? (t < 60 ? t + " s" : t / 60 + " min") : number(t)}</span>`).join("");
   $("columns").innerHTML = ticks.map((t) => `<hr style="bottom:${100 * t / top}%">`).join("") + stats.bars.map((d, i) => {
     const future = d.key > stats.today.slice(0, d.key.length);
-    return `<button class="column${values[i] == null && !future ? " none" : ""}" ${future ? "disabled" : ""} data-tip="${esc(future ? "" : `<b>${written(values[i], m)}</b>${capital(dayName(d.key))}`)}" aria-label="${future ? "" : `${dayName(d.key)} : ${written(values[i], m)}`}"${year && !future ? ` data-month="${d.key}"` : ""}>${values[i] ? `<i style="height:${100 * values[i] / top}%"></i>` : ""}</button>`;
+    const shown = metric === "google" && d.shown != null ? `, affiché ${number(d.shown)} fois` : "";
+    return `<button class="column${values[i] == null && !future ? " none" : ""}" ${future ? "disabled" : ""} data-tip="${esc(future ? "" : `<b>${written(values[i], m)}</b>${capital(dayName(d.key))}${shown}`)}" aria-label="${future ? "" : `${dayName(d.key)} : ${written(values[i], m)}`}"${year && !future ? ` data-month="${d.key}"` : ""}>${values[i] ? `<i style="height:${100 * values[i] / top}%"></i>` : ""}</button>`;
   }).join("");
   $("names").innerHTML = stats.bars.map((d, i) => `<span>${year ? MONTHS[i].slice(0, i === 5 || i === 6 ? 4 : 3) : i === 0 || (i + 1) % 5 === 0 ? i + 1 : ""}</span>`).join("");
   const missing = values.some((v, i) => v == null && stats.bars[i].key <= stats.today.slice(0, stats.bars[i].key.length));
-  $("note").textContent = (metric === "pages" ? "Une page de blague compte une fois par personne et par jour." : "Une visite, c'est une personne sur une journée : si elle revient le lendemain, ça en fait une deuxième. Robots exclus.")
-    + (missing ? ` Rayé : pas de données.${metric !== "pages" && stats.first_visits ? ` Le détail est conservé depuis le ${new Date(stats.first_visits + "T12:00:00Z").toLocaleDateString("fr-FR", {day: "numeric", month: "long", year: "numeric"})}.` : ""}` : "");
+  const day = (k) => new Date(k + "T12:00:00Z").toLocaleDateString("fr-FR", {day: "numeric", month: "long", year: "numeric", timeZone: "UTC"});
+  $("note").textContent = metric === "google" ? `Les clics dans les résultats de recherche, d'après Search Console.${stats.last_google ? ` Relevé jusqu'au ${day(stats.last_google)}.` : ""}${missing ? " Rayé : pas de données." : ""}` : (metric === "pages" ? "Une page de blague compte une fois par personne et par jour." : "Une visite, c'est une personne sur une journée : si elle revient le lendemain, ça en fait une deuxième. Robots exclus.")
+    + (missing ? ` Rayé : pas de données.${metric !== "pages" && stats.first_visits ? ` Le détail est conservé depuis le ${day(stats.first_visits)} ; pour avant, regarde les clics depuis Google.` : ""}` : "");
   $("rankTitle").textContent = RANKS[m[5]];
   $("rank").innerHTML = m[5] === "made"
     ? stats.made.map(([id, file, at], i) => `<li><div><span><button class="see" data-file="${i}">voir</button> ${new Date(at * 1000).toLocaleDateString("fr-FR", {day: "numeric", month: "short", timeZone: "Europe/Paris"})} · ${link(id)}</span></div></li>`).join("") || '<li class="empty">Aucune création</li>'
