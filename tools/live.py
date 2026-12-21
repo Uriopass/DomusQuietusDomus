@@ -131,6 +131,7 @@ class Live:
         image = re.fullmatch(r"/images/(\d+(?:f\d+)?)(_preview)?\.jpg", path)
         clip = re.match(r"/extraits/([0-9A-Za-z]+)_[^/]*\.(mp4|gif)$", path) or re.match(r"/gif/([0-9A-Za-z]+)\.(gif)$", path)
         studio = re.match(r"/studio/src/([0-9A-Za-z]+)_[^/]*_h\.mp4$", path)
+        made = re.fullmatch(r"/studio/out/([0-9a-f]+\.(?:gif|mp4))", path)
         if path == "/":
             v = self.visitor(vid, ip, agent, at)
             v["pending"] = {"kind": "home", "at": at, "from": self.source(referer)}
@@ -164,8 +165,8 @@ class Live:
             v["editing"] = None if "bye" in query or joke not in self.jokes else {"in": "studio", "joke": joke, "at": at}
             if v["editing"]:
                 event = {"kind": "studio", "joke": joke}
-        elif path == "/api/clip/render" and method == "POST":
-            event = {"kind": "render", "joke": v["studio"] if v else None}
+        elif made and ours and v and v["studio"]:  # without our referer, it's someone opening a link they were sent
+            return self.made(v, made.group(1), at)
         elif own and re.fullmatch(r"/(stats|personnages)/?(index\.html)?", path):
             event = {"kind": "stats" if "stats" in path else "characters"}
         if event is None:
@@ -182,12 +183,25 @@ class Live:
         """Adds a visitor's event, unless they just did the same thing."""
         # Videos load in several requests, and the same thing twice in a row is one action
         key = (event["kind"], event.get("joke"))
-        if at - v["done"].get(key, 0) < {"render": 20, "save": 5}.get(event["kind"], 600):
+        if at - v["done"].get(key, 0) < (5 if event["kind"] == "save" else 600):
             return
         v["done"][key] = at
         if event["kind"] in self.opened:
             self.opened[event["kind"]] = at
         self.add(dict(event, at=at, vid=v["id"]))
+
+    def made(self, v, file, at):
+        """A GIF or video made in the clip editor. Its previews and next versions are the same creation,
+        whose files are listed from first to last."""
+        self.touch(v, at)
+        event = v["made"]
+        if event is None or event["joke"] != v["studio"] or at - event["until"] > 600:
+            v["made"] = {"kind": "render", "joke": v["studio"], "at": at, "until": at, "vid": v["id"], "files": [file], "rev": 0}
+            return self.add(v["made"])
+        event["until"] = at
+        if event["files"][-1] != file:
+            event["files"] = [f for f in event["files"] if f != file] + [file]
+            event["rev"] = self.version  # the page already has this event: it gets it again
 
     def feed_editor(self, v, path, method, target, at):
         """A request of the joke editor. This live page is part of it, but watching isn't editing."""
@@ -219,7 +233,7 @@ class Live:
             system, browser = device(agent)
             v = self.visitors[vid] = {"id": vid, "ip": ip, "name": re.sub(r"(.)\1\1", r"\1\1", FIRST[n % len(FIRST)] + LAST[n // 97 % len(LAST)]), "hue": n % 360,
                                       "device": system, "browser": browser, "first": at, "last": at, "known": False, "you": False,
-                                      "seen": set(), "scroll": 0, "from": "", "studio": None, "editing": None, "active": 0, "done": {}, "now": None,
+                                      "seen": set(), "scroll": 0, "from": "", "studio": None, "editing": None, "made": None, "active": 0, "done": {}, "now": None,
                                       "counts": collections.Counter(), "pending": None, "home_at": 0, "version": 0}
         if known and not v["known"]:
             v["known"] = True
@@ -299,6 +313,7 @@ class Live:
         today = collections.Counter()
         for v in people:
             today.update(v["counts"])
+        today["render"] = sum(v["counts"]["render"] for v in self.visitors.values())  # yours too
         minute = int(now // 60)
         return {"online": sum(now - v["last"] < ONLINE for v in people), "hour": sum(now - v["last"] < 3600 for v in people),
                 "today": len(people), "counts": dict(today),
@@ -316,13 +331,14 @@ class Live:
             if kinds[e["kind"]] <= SHOWN_PER_KIND:
                 events.append(e)
         events.reverse()
+        changed = [e for e in self.events if after and e.get("rev", 0) > after[0] and e["n"] <= after[1]]
         visitors = [v for v in self.visitors.values() if v["known"] and (after is None or v["version"] > after[0])]
         visitors = sorted(visitors, key=lambda v: -v["last"])[:SHOWN_VISITORS]
         named = {v["id"] for v in visitors}  # and whoever did the events shown
         visitors += [self.visitors[i] for i in {e.get("vid") for e in events} - named if i in self.visitors]
         totals = self.totals()
         ids = {e.get("joke") for e in events} | {(v[k] or {}).get("joke") for v in visitors for k in ("now", "editing")} | {j for j, _ in totals["top"]}
-        return {"now": time.time(), "events": events, "visitors": [self.public_visitor(v) for v in visitors], "totals": totals,
+        return {"now": time.time(), "events": events, "changed": changed, "visitors": [self.public_visitor(v) for v in visitors], "totals": totals,
                 "count": len(self.jokes), "jokes": {i: self.jokes[i] for i in ids if i in self.jokes}}
 
     # ------------------------------------------------------------------ following the log

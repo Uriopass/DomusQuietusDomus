@@ -34,6 +34,20 @@
   .who.editing { border-color: var(--live); }
   .badge { color: var(--live); font-weight: 650; }
   #people h3 { grid-column: 1 / -1; margin: 10px 0 0; font-size: 13px; font-weight: 600; color: var(--soft); }
+  button.see { padding: 0; border: 0; background: none; color: var(--accent); font: inherit; font-weight: 650; text-decoration: underline; cursor: pointer; }
+  #feed button.shotButton { padding: 0; border: 0; background: none; cursor: zoom-in; }
+  .stats button { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+  .stats button span { color: var(--accent); text-decoration: underline; }
+  dialog { width: min(760px, 94vw); max-height: 90vh; padding: 16px 18px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--ink); }
+  dialog::backdrop { background: rgb(30 22 8 / .6); }
+  dialog header { display: flex; justify-content: space-between; align-items: center; padding: 0 0 10px; border: 0; }
+  dialog header button { padding: 4px 12px; border: 1px solid var(--accent); border-radius: 6px; background: var(--card); font: inherit; cursor: pointer; }
+  .made { margin-bottom: 20px; }
+  .made p { margin: 0 0 6px; }
+  .made img, .made video { display: block; max-width: 100%; max-height: 60vh; border-radius: 6px; background: #e8dabb; }
+  .made details { margin-top: 6px; }
+  .made details :is(img, video) { max-width: 320px; margin-top: 6px; }
+  .made summary { color: var(--soft); cursor: pointer; }
   #kinds { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 8px; }
   #kinds button { padding: 3px 10px; border: 1px solid var(--accent); border-radius: 99px; background: var(--accent); color: #fff; font: inherit; font-size: 12.5px; cursor: pointer; }
   #kinds button[aria-pressed="false"] { background: none; border-color: var(--line); color: var(--soft); text-decoration: line-through; }
@@ -84,6 +98,7 @@
     <a href="./">← Éditeur</a>
   </aside>
 </main>
+<dialog id="made"><header><h2 id="madeTitle"></h2><button id="madeClose">Fermer</button></header><div id="madeList"></div></dialog>
 <script>
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
@@ -91,7 +106,7 @@ const people = new Map(), jokes = {};
 let events = [], totals = null, count = 1, skew = 0, chosen = null;
 const now = () => Date.now() / 1000 + skew;
 const VERBS = {home: "ouvre le site", page: "arrive sur", open: "déplie", play: "lance l'extrait", gif: "regarde le GIF", studio: "ouvre l'éditeur de clip",
-               render: "crée un GIF ou une vidéo", editor: "ouvre l'éditeur de blagues", edit: "ouvre dans l'éditeur", save: "enregistre", stats: "regarde les stats", characters: "regarde les personnages", shared: "Lien partagé"};
+               render: "crée", editor: "ouvre l'éditeur de blagues", edit: "ouvre dans l'éditeur", save: "enregistre", stats: "regarde les stats", characters: "regarde les personnages", shared: "Lien partagé"};
 const ago = (t) => { const s = Math.max(0, now() - t); return s < 10 ? "à l'instant" : s < 60 ? `il y a ${Math.round(s)} s` : s < 3600 ? `il y a ${Math.round(s / 60)} min` : `il y a ${Math.round(s / 3600)} h`; };
 const hour = (t) => new Date(t * 1000).toLocaleTimeString("fr-FR", {timeZone: "Europe/Paris"});
 const shot = (id, cls) => jokes[id] ? `<img class="${cls}" loading="lazy" alt="" src="/images/${esc(jokes[id].image)}_preview.jpg">` : `<span class="${cls || "none"} none"></span>`;
@@ -174,9 +189,36 @@ function trim(list) {
   const n = {};
   return list.reverse().filter((e) => (n[e.kind] = (n[e.kind] || 0) + 1) <= 150).reverse();
 }
+const what = (files) => files.at(-1).endsWith(".mp4") ? "une vidéo" : "un GIF";
+const media = (file) => { const src = "/studio/out/" + encodeURIComponent(file); return file.endsWith(".mp4") ? `<video src="${src}" controls autoplay muted loop playsinline></video>` : `<img src="${src}" alt="">`; };
+// The GIFs and videos made by visitors: the last version, and the earlier ones (previews included) folded
+function showMade(list, title) {
+  $("madeTitle").textContent = title;
+  $("madeList").innerHTML = list.map((e) => {
+    const v = people.get(e.vid), old = e.files.slice(0, -1).reverse();
+    return `<div class="made"><p><b style="color:hsl(${v ? v.hue : 30} 55% 32%)">${esc(v ? v.name : "Quelqu'un")}</b>${v && v.you ? ' <b class="you">toi</b>' : ""}, ${hour(e.at).slice(0, 5)} · ${link(e.joke)}</p>${media(e.files.at(-1))}
+      ${old.length ? `<details><summary>${plural(old.length, "version précédente", "versions précédentes")}</summary><template>${old.map(media).join("")}</template></details>` : ""}</div>`;
+  }).join("") || '<p class="empty">Aucune création aujourd\'hui.</p>';
+  for (const el of $("madeList").querySelectorAll("img, video")) el.onerror = () => { el.outerHTML = '<p class="empty">Ce fichier a été effacé depuis.</p>'; };
+  for (const el of $("madeList").querySelectorAll("details")) el.addEventListener("toggle", () => el.querySelector("template")?.replaceWith(el.querySelector("template").content), {once: true});
+  if (!$("made").open) $("made").showModal();
+}
+const creations = () => events.filter((e) => e.kind === "render").reverse();
+$("feed").onclick = (e) => {
+  const n = e.target.closest("[data-made]")?.dataset.made, event = events.find((x) => x.n === +n);
+  if (event) showMade([event], "Création");
+};
+$("stats").onclick = (e) => { if (e.target.closest("button")) showMade(creations(), "Créations du jour"); };
+$("madeClose").onclick = () => $("made").close();
+$("made").onclick = (e) => { if (e.target === $("made")) $("made").close(); };
+$("made").addEventListener("close", () => { $("madeList").innerHTML = ""; });
 function row(e, fresh) {
   const v = people.get(e.vid);
-  const who = e.kind === "shared" ? "" : `<b style="color:hsl(${v ? v.hue : 30} 55% 32%)">${esc(v ? v.name : "Quelqu'un")}</b> `;
+  const who = e.kind === "shared" ? "" : `<b style="color:hsl(${v ? v.hue : 30} 55% 32%)">${esc(v ? v.name : "Quelqu'un")}</b>${v && v.you ? ' <b class="you">toi</b>' : ""} `;
+  if (e.kind === "render") {
+    const n = e.files.length;
+    return `<li${fresh ? ' class="new"' : ""}><time>${hour(e.at)}</time><button class="shotButton" data-made="${e.n}" aria-label="Voir la création">${shot(e.joke, "")}</button><div><p>${who}crée ${what(e.files)} <button class="see" data-made="${e.n}">voir${n > 1 ? ` (${n} versions)` : ""}</button></p><p>${link(e.joke)}</p></div></li>`;
+  }
   const via = e.from ? (e.kind === "shared" ? " sur " : " depuis ") + esc(e.from) : "";
   return `<li${fresh ? ' class="new"' : ""}><time>${hour(e.at)}</time>${shot(e.joke, "")}<div><p>${who}${esc(VERBS[e.kind] || e.kind)}${via}</p><p>${link(e.joke)}</p></div></li>`;
 }
@@ -197,8 +239,8 @@ function drawTotals() {
   const c = totals.counts, max = Math.max(4, ...totals.minutes);
   $("online").textContent = totals.online;
   document.title = `${totals.online} en ligne`;
-  $("stats").innerHTML = [[totals.hour, "cette heure"], [totals.today, "aujourd'hui"], [c.open || 0, "blagues dépliées"], [c.play || 0, "extraits lancés"], [(c.gif || 0), "GIF vus"], [c.render || 0, "créations"]]
-    .map(([n, t]) => `<div><b>${n.toLocaleString("fr-FR")}</b><span>${t}</span></div>`).join("");
+  set($("stats"), [[totals.hour, "cette heure"], [totals.today, "aujourd'hui"], [c.open || 0, "blagues dépliées"], [c.play || 0, "extraits lancés"], [(c.gif || 0), "GIF vus"], [c.render || 0, "créations"]]
+    .map(([n, t]) => t === "créations" && n ? `<button title="Les voir"><b>${n}</b><span>${t}</span></button>` : `<div><b>${n.toLocaleString("fr-FR")}</b><span>${t}</span></div>`).join(""));
   $("bars").innerHTML = totals.minutes.map((n, i) => `<i style="height:${100 * n / max}%" title="${hour(now() - (59 - i) * 60).slice(0, 5)} : ${plural(n, "visiteur", "visiteurs")}"></i>`).join("");
   set($("top"), totals.top.map(([id, n]) => `<li>${link(id)}<b>${n}</b></li>`).join("") || '<li class="empty">Rien encore</li>');
   set($("sources"), totals.sources.map(([s, n]) => `<li><span>${esc(s)}</span><b>${n}</b></li>`).join("") || '<li class="empty">Accès directs</li>');
@@ -209,9 +251,11 @@ function take(data, all) {
   Object.assign(jokes, data.jokes);
   data.visitors.forEach((v) => people.set(v.id, v));
   events = trim(events.concat(data.events));
+  const changed = new Map(data.changed.map((e) => [e.n, e]));
+  if (changed.size) events = events.map((e) => changed.get(e.n) || e);
   totals = data.totals; count = data.count;
   drawPeople(); drawTotals();
-  if (all) drawFeed(); else addToFeed(data.events);
+  if (all || changed.size) drawFeed(); else addToFeed(data.events);
 }
 $("people").onclick = (e) => {
   const card = e.target.closest(".who");
