@@ -45,9 +45,10 @@ def copied():
     return max((os.path.getmtime(c) for c in files.copies(DAILY)[:1]), default=None)
 
 
-def sent():
-    """When the statistics were last sent to Google Drive (tools/backup_stats.sh)."""
-    mark = os.path.join(files.COPIES, ".drive-ok")
+def marked(name):
+    """When a backup outside the server last worked: .drive-ok (Google Drive, tools/backup_stats.sh) or
+    .archive-ok (the "archive" server, which fetches everything each night)."""
+    mark = os.path.join(files.COPIES, name)
     return os.path.getmtime(mark) if os.path.exists(mark) else None
 
 
@@ -130,7 +131,7 @@ def report(period="", root="."):
     reader = live.Live(root=root)
     reader.load_jokes()
     ids = {j for c in top.values() for j, _ in c} | {m[0] for m in made}
-    return {"period": period, "today": today, "copied": copied(), "sent": sent(), "first": min([*daily, *views, *google, today]), "last_google": max(google, default=None), "first_visits": min((k for k in daily if k >= "2026"), default=None),
+    return {"period": period, "today": today, "copied": copied(), "sent": marked(".drive-ok"), "archived": marked(".archive-ok"), "first": min([*daily, *views, *google, today]), "last_google": max(google, default=None), "first_visits": min((k for k in daily if k >= "2026"), default=None),
             "bars": [dict(numbers(k), key=k) for k in keys], "total": numbers(period), "top": top, "made": made[:100],
             "sources": sources.most_common(TOP), "direct": direct, "devices": devices.most_common(), "hours": hours,
             "jokes": {i: reader.jokes[i] for i in ids if i in reader.jokes}}

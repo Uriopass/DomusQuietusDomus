@@ -389,7 +389,8 @@ function drawStats() {
   // The server counts every 10 minutes; stopped for two weeks, days would be lost
   const age = (t) => Date.now() / 1000 - (t || 0), when = (t) => t ? " depuis le " + new Date(t * 1000).toLocaleString("fr-FR", {day: "numeric", month: "long", hour: "2-digit", minute: "2-digit"}) : "";
   const alarms = [age(stats.copied) > 3 * 3600 && `⚠ Les chiffres ne sont plus enregistrés${when(stats.copied)}. Au bout de deux semaines, des jours seraient perdus.`,
-    age(stats.sent) > 2 * 86400 && `⚠ La sauvegarde sur Google Drive ne marche plus${when(stats.sent)}. Celles de Musidex, Calorie et GaspiCalorie utilisent la même connexion : elles sont sans doute arrêtées aussi.`].filter(Boolean);
+    age(stats.sent) > 2 * 86400 && `⚠ La sauvegarde sur Google Drive ne marche plus${when(stats.sent)}. Celles de Musidex, Calorie et GaspiCalorie utilisent la même connexion : elles sont sans doute arrêtées aussi.`,
+    age(stats.archived) > 2 * 86400 && `⚠ La sauvegarde quotidienne sur archive ne marche plus${when(stats.archived)}.`].filter(Boolean);
   $("alarm").hidden = !alarms.length;
   $("alarm").textContent = alarms.join(" ");
   $("before").disabled = p <= stats.first.slice(0, p.length); $("after").disabled = p >= now;
