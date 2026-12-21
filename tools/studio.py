@@ -19,6 +19,8 @@ import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
 
+import files
+
 MARGIN = 5        # seconds of film around the clip that the editor can reach
 FPS = 24
 FILMSTRIP = 16    # images in a timeline strip
@@ -106,7 +108,7 @@ def write_meta(path, data):
 
 def build(jokes, movie, words, log=print, jobs=1):
     """jokes: [(id, title, clip_start, clip_end)]. Encodes what's missing, updates the JSON files and
-    removes the files of windows no joke uses any more."""
+    removes the files of windows no joke uses any more, a day later."""
     os.makedirs(SRC, exist_ok=True)
     duration = movie_duration(movie)
     entries = [(entry(i, a, b, duration), title) for i, title, a, b in jokes]
@@ -129,12 +131,14 @@ def build(jokes, movie, words, log=print, jobs=1):
                                                        for x in ("_l.mp4", "_h.mp4", ".jpg"))]
     for e, title in ready:
         write_meta(os.path.join(DIR, e["id"] + ".json"), meta(e, title, words))
+    unused = []
     keys, ids = {e["key"] for e, _ in entries}, {e["id"] for e, _ in entries}
     for name in os.listdir(SRC):
         key = name.split(".")[0]
         key = key[:-2] if key.endswith(("_l", "_h")) else key
-        if key not in keys:
-            os.remove(os.path.join(SRC, name))
+        if key not in keys and not name.startswith("."):
+            unused.append(name)
+    files.remove_later(SRC, unused)  # the editor may be open on them
     for name in os.listdir(DIR):
         if name.endswith((".json", ".json.gz")) and name.split(".")[0] not in ids:
             os.remove(os.path.join(DIR, name))

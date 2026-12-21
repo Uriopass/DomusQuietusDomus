@@ -19,6 +19,7 @@ import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import files  # noqa: E402
 import live  # noqa: E402
 
 DAILY = "daily.json"
@@ -41,8 +42,8 @@ def update(path=DAILY, logs=None):
     """Counts again the last days kept, and the ones since."""
     days = load(path)
     since = calendar.timegm(datetime.date.fromisoformat(max(days)).timetuple()) if days else 0
-    files = [f for f in glob.glob(logs or os.environ.get("NGINX_LOGS", "/var/log/nginx/access.log*")) if os.path.getmtime(f) >= since]
-    if not files:
+    logs = [f for f in glob.glob(logs or os.environ.get("NGINX_LOGS", "/var/log/nginx/access.log*")) if os.path.getmtime(f) >= since]
+    if not logs:
         return days
     reader = live.Live()
     reader.load_jokes()
@@ -52,7 +53,7 @@ def update(path=DAILY, logs=None):
         if summary["lines"] >= days.get(date_of(day), {}).get("lines", 0):
             days[date_of(day)] = summary
     reader.on_day = keep
-    for name in sorted(files, key=os.path.getmtime):
+    for name in sorted(logs, key=os.path.getmtime):
         try:
             with (gzip.open if name.endswith(".gz") else open)(name, "rt", encoding="utf8", errors="replace") as f:
                 for line in f:
@@ -61,9 +62,7 @@ def update(path=DAILY, logs=None):
             continue
     if reader.day is not None:
         keep(reader.day, reader.summary())
-    with open(path + ".part", "w", encoding="utf8") as f:
-        json.dump(days, f, sort_keys=True, ensure_ascii=False)
-    os.replace(path + ".part", path)
+    files.write(path, json.dumps(days, sort_keys=True, ensure_ascii=False))
     return days
 
 

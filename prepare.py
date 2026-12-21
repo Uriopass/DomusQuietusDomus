@@ -15,6 +15,9 @@ import sys
 import subprocess
 import time
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'tools'))
+import files  # noqa: E402
+
 
 def prepare_html(text: str) -> str:
     return text.strip().replace('\n', '<br/>')
@@ -192,8 +195,7 @@ def genQuotesPages(data: [dict]):
             studiov=studioVersion(),
         )
 
-        with open(f'build/quotes/{id}.html', 'w', encoding="utf8") as quote_file:
-            quote_file.write(quote)
+        files.write(f'build/quotes/{id}.html', quote)
 
 
 SITE = 'https://domusquietusdomus.douady.paris'
@@ -244,7 +246,7 @@ def genStudio(data: [dict], videoFilePath: str, printv=print):
 
 def genClips(data: [dict], videoFilePath: str):
     """Encodes each joke's clip (mp4 with its subtitles, and GIF) into build/extraits once, then
-    removes the clips no joke uses any more (bounds or subtitles changed)."""
+    removes the clips no joke uses any more (bounds or subtitles changed), a day later."""
     sys.path.insert(0, 'tools')
     import clip_subs
     os.makedirs('build/extraits', exist_ok=True)
@@ -294,10 +296,19 @@ def genClips(data: [dict], videoFilePath: str):
             os.symlink(target, f'build/gif/{name}.part')
             os.replace(f'build/gif/{name}.part', f'build/gif/{name}')
     wanted = {datum['clip_name'] for datum in data if datum['clip_name']}
+    unused = []
     for name in os.listdir('build/extraits'):
         stem, ext = os.path.splitext(name)
-        if ext in ('.mp4', '.gif', '.ass', '.part') and (stem.split('.')[0] not in wanted or ext == '.part'):
+        if ext == '.part':
             os.remove(f'build/extraits/{name}')
+        elif ext in ('.mp4', '.gif', '.ass') and stem not in wanted:
+            unused.append(name)
+    files.remove_later('build/extraits', unused)
+
+
+def writeImage(path: str, image):
+    import cv2
+    files.write(path, cv2.imencode('.jpg', image)[1].tobytes())
 
 
 def genImages(data: [dict], videoFilePath: str):
@@ -311,44 +322,33 @@ def genImages(data: [dict], videoFilePath: str):
         video_file.set(cv2.CAP_PROP_POS_MSEC, datum['image_msec'])
         success, image = video_file.read()
         if success:
-            cv2.imwrite(f'build/images/{name}.jpg', image)
-            cv2.imwrite(f'build/images/{name}_preview.jpg', cv2.resize(image, (1280 // 8, 544 // 8)))
-            cv2.imwrite(f'build/images/{name}_previewxl.jpg', cv2.resize(image, (1280 // 2, 544 // 2)))
+            writeImage(f'build/images/{name}_preview.jpg', cv2.resize(image, (1280 // 8, 544 // 8)))
+            writeImage(f'build/images/{name}_previewxl.jpg', cv2.resize(image, (1280 // 2, 544 // 2)))
+            writeImage(f'build/images/{name}.jpg', image)  # last: it tells that the three are there
             print(f"build/images/{name}.jpg generated")
         else:
             print(f"Error while generating image for {name}")
 
 
-def genIndex(quotes: str):
+def genIndex(quotes: str, compress: bool):
     index = open('front/index_template.html', 'r', encoding="utf8").read()
     index = index.replace("$content", quotes)
     index = index.replace("$footer", open('front/footer.html', 'r', encoding="utf8").read())
     index = index.replace("$style", "style.css?r=" + str(time.time()))
     index = index.replace("$studiov", studioVersion())
 
-    with open('build/index.html', 'w', encoding="utf8") as index_file:
-        index_file.write(index)
+    files.write('build/index.html', index)
+    if compress:
+        files.write('build/index.html.gz', gzip.compress(index.encode()))
 
 
-def compressFront(verbose=True):
-    import gzip
-
-    printv = print if verbose else lambda *a, **k: None
-
-    def listFiles():
-        for file in os.listdir('build'):
-            yield 'build/' + file
-        for file in os.listdir('build/assets'):
-            yield 'build/assets/' + file
-
-    for file in listFiles():
-        if not (file.endswith('.html') or file.endswith('.css') or file.endswith('.js')):
-            continue
-        with open(file, 'rb') as f:
-            content = f.read()
-        with gzip.open(file + '.gz', 'wb') as f:
-            f.write(content)
-        printv(f"compressed {file} to {file}.gz")
+def copyAssets(compress: bool):
+    shutil.copytree('front/assets', 'build/assets', copy_function=files.copy, dirs_exist_ok=True)
+    if compress:
+        for name in os.listdir('build/assets'):
+            if name.endswith(('.css', '.js')):
+                with open(f'build/assets/{name}', 'rb') as f:
+                    files.write(f'build/assets/{name}.gz', gzip.compress(f.read()))
 
 
 # ---------------------------------------------------------------------------
@@ -442,8 +442,7 @@ def updateViews(path='views.json') -> dict:
             views[date] = day_counts
 
     if days:
-        with open(path, 'w', encoding='utf8') as file:
-            json.dump(views, file, sort_keys=True)
+        files.write(path, json.dumps(views, sort_keys=True))
     return views
 
 
@@ -518,8 +517,7 @@ def updateActions(data: [dict], path='actions.json') -> dict:
         if total(day) >= total(actions.get(date, {})):  # the oldest log file can start mid-day
             actions[date] = day
     if days:
-        with open(path, 'w', encoding='utf8') as file:
-            json.dump(actions, file, sort_keys=True)
+        files.write(path, json.dumps(actions, sort_keys=True))
     return actions
 
 
@@ -807,7 +805,7 @@ def genCharacterImages(characters: [dict], videoFilePath: str):
             size = height
             x, y = (width - size) // 2, 0
         square = image[max(y, 0):y + size, max(x, 0):x + size]
-        cv2.imwrite(f'build/images/{name}.jpg', cv2.resize(square, (160, 160), interpolation=cv2.INTER_AREA))
+        writeImage(f'build/images/{name}.jpg', cv2.resize(square, (160, 160), interpolation=cv2.INTER_AREA))
         print(f"build/images/{name}.jpg generated")
 
 
@@ -878,8 +876,7 @@ def writePage(path: str, title: str, content: str, description: str):
         style="style.css?r=" + str(time.time()),
     )
     os.makedirs(f'build/{path}', exist_ok=True)
-    with open(f'build/{path}/index.html', 'w', encoding="utf8") as file:
-        file.write(page)
+    files.write(f'build/{path}/index.html', page)
 
 
 def genExtraPages(data: [dict], release: bool):
@@ -893,7 +890,6 @@ def genExtraPages(data: [dict], release: bool):
         with open('actions.json', 'r', encoding='utf8') as file:
             actions = json.load(file)
     if release:
-        sys.path.insert(0, 'tools')
         import history
         history.update()
     characters = parseCharacters()
@@ -917,15 +913,25 @@ def doTheProcessing(release=False, verbose=True):
 
     genSubtitles(data, printv)
     if len(sys.argv) > 1:
-        # Before the pages, which link to the clips: a page never points to a clip not encoded yet.
+        # Before the pages, which link to the clips and images: they never point to what isn't there yet.
         genClips(data, sys.argv[1])
         printv("clips generated")
         genStudio(data, sys.argv[1], printv)
+        genImages(data, sys.argv[1])
+        printv("images generated")
+        genCharacterImages(parseCharacters(), sys.argv[1])
+        printv("character photos generated")
+    else:
+        printv("No video file provided, skipping image generation")
+
+    # Also before the pages: they ask for the new version of the clip editor, which browsers then keep.
+    copyAssets(compress=release)
+    printv("build/assets copied from front/assets")
 
     quotes = genQuotes(data)
     printv("quotes generated")
 
-    genIndex(quotes)
+    genIndex(quotes, compress=release)
     printv("build/index.html generated")
 
     genQuotesPages(data)
@@ -934,19 +940,6 @@ def doTheProcessing(release=False, verbose=True):
     genExtraPages(data, release)
     printv("build/stats and build/personnages generated")
 
-    shutil.copytree('front/assets', 'build/assets', dirs_exist_ok=True)
-    printv("build/assets copied from front/assets")
-
-    if release:
-        compressFront(verbose)
-
-    if len(sys.argv) > 1:
-        genImages(data, sys.argv[1])
-        printv("images generated")
-        genCharacterImages(parseCharacters(), sys.argv[1])
-        printv("character photos generated")
-    else:
-        printv("No video file provided, skipping image generation")
 
 def startDevServer():
     import threading
