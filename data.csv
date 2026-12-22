@@ -193,7 +193,7 @@ Qu'il est intelligent ce chien, il voulait pas me quitter.",,"Obélix, Astérix"
 Vous voyez ce que c'est qu'une hyène ? Et bah pareil.",,Numérobis,,FALSE,0:20:12:09,0:20:20
 84,0:20:18,"- Il m'en veut à mort et il est bourré de talent.
 - Ah oui il est doué quoi.
-- Non il est riche.",,"Numérobis, historique","Le talent d'or est une monnaie mentionné dans les textes homérique.
+- Non il est riche.",,"Numérobis, historique","Le talent d'or est une monnaie mentionné dans les textes homérique. (jeu de mot)
 Sa valeur a fait l'objet de nombreuses controverses et recherches.",TRUE,0:20:15:13,0:20:19
 85,0:20:21,"En Gaule, ce ne sont pas forcément les plus talentueux qui sont les plus riche.",,Panoramix,,FALSE,0:20:19:19,0:20:23:19
 329,0:20:28,"- Il y a autre chose à craindre ?
@@ -309,7 +309,7 @@ MOLESTIIS NOS EXCUSENT",latin,"Ici s'élèvera bientôt le
 Palais de César
 Architecte : Numérobis
 Fin des travaux : Cinquante-huit jours
-Veuillez nous excusez pour la gêne occasionné",TRUE,0:31:24,0:31:33
+Veuillez nous excuser pour la gêne occasionnée",TRUE,0:31:24,0:31:33
 123,0:31:32,J'ai perdu ma lentille.,,Itinéris,"Un peu plus tôt, on apprend que le repas du midi sera des lentilles.
 Jeu de mot, donc, entre les lentilles alimentaires et les lentilles oculaires.",TRUE,0:31:31:14,0:31:36
 124,0:32:16,Monologue d'Amonbofis,"Ouvrières, ouvriers, camarades, sommes nous revenus au temps des pharaons, à trimer sous les coups de fouets ? Et pour qui ? Pour César !
@@ -654,7 +654,8 @@ Scène jouée sur la musique ""La Marche Impériale"" de John Williams, le thèm
 - Toujours là ! Gnagnagnagnagna",Numérobis,,FALSE,1:21:34:23,1:21:42:22
 252,1:22:39,"Aaah ! Aaargh ! Je crois que j'ai été touché !
 ...Ah non c'est rien.",,Numérobis,"Jamel Debbouze, l'acteur qui joue Numérobis, a perdu l'usage de son bras droit dans un accident de train quand il était jeune.",FALSE,1:22:33:17,1:22:40
-253,1:22:54,C'est un fameux un mât. Fin comme un oiseau ! Hissez haut !,,"Barbe Rouge, référence","Référence à la chanson de marin ""Santiano"" adapté de l'anglais par Jacques Plante et popularisé par la chanson d'Hugues Aufray.",FALSE,1:22:53:14,1:22:59:09
+253,1:22:54,C'est un fameux un mât. Fin comme un oiseau ! Hissez haut !,,"Barbe Rouge, référence","Référence à la chanson de marin ""Santiano"" adapté de l'anglais par Jacques Plante et popularisé par la chanson d'Hugues Aufray.
+Dans la chanson, c'est un fameux trois-mâts !",FALSE,1:22:53:14,1:22:59:09
 254,1:23:10,"- Si.
 - Non.
 - Ssssssssssssssss...
@@ -724,7 +725,7 @@ Les effets sont tirés du dessin animé sont d'ailleurs joués pendant la scène
 285,1:33:38,"- Eh bien ça a l'air de bien se détruire tout ça.
 - Oh ben gentiment ça va se mettre en place, tranquiloum.",,"César, Caius Céplus",,FALSE,1:33:32:22,1:33:39
 286,1:33:41,"Ça, il faut rendre à vous-même ce qui appartient à vous-même.",,"Caius Céplus, référence","Référence à l'expression ""Il faut rendre à César ce qui appartient à César""",FALSE,1:33:39:17,1:33:43:18
-287,1:33:55,Astérix joue au bowling,,"Astérix, audio",Un effet sonore de bowling est joué quand Astérix explose éclate les légionnaires.,FALSE,1:33:54:13,1:33:58:18
+287,1:33:55,Astérix joue au bowling,,"Astérix, audio",Un effet sonore de bowling est joué quand Astérix# éclate les légionnaires.,FALSE,1:33:54:13,1:33:58:18
 288,1:33:57,Quand je baisse le bras... *un légionnaire est catapulté*,"- Quand je baisse le bras...
 *La catapulte tire, avec un légionnaire sur le boulet*
 - Ben alors, ben eh...
