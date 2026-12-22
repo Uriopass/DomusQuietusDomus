@@ -18,6 +18,7 @@ import calendar
 import collections
 import csv
 import datetime
+import functools
 import hashlib
 import json
 import os
@@ -41,12 +42,32 @@ PAUSE, LEFT = 60, 1800  # the most a gap between two requests counts as active t
 SHOWN_PER_KIND = 100   # events of each kind sent when the page opens, so that it can hide some kinds
 KEPT_EVENTS = 20000
 SHOWN_VISITORS = 60
-MAX_BACKLOG = 150 * 1024 * 1024
+MAX_BACKLOG = 2 * 1024 ** 3
 
 FIRST = """Tele Cafe Turbo Pata Moustach Fromag Saucis Roman Papyr Pyramid Croco Scarab Sesterc Menhir Cata
 Banquet Cervois Casqu Sandal Tromp Radis Poiss Biscot Camemb Bretz Cornich Rillett Baguett Tartin Chausset Parapl
 Trottin Bidul Machin Chos Truc Zigzag Tohub Charab Galip""".split()
 LAST = "ix rix tix mix dix fix lix nix pix vix bix clix trix drix flix".split()
+
+
+@functools.lru_cache(20000)  # the same browsers come back on each of their lines
+def kind_of(agent):
+    """(the chat app's name when it fetches a link's preview, whether it's a robot)"""
+    chat = CHATS.search(agent)
+    return chat.group(0).lower() if chat else "", bool(BOTS.search(agent))
+
+
+@functools.lru_cache(20000)
+def visitor_id(ip, agent):
+    return hashlib.sha1((ip + "|" + agent).encode()).hexdigest()[:12]
+
+
+@functools.lru_cache(100)
+def timestamp(year, month, day, hh, mm, ss):
+    return calendar.timegm((int(year), MONTHS[month], int(day), int(hh), int(mm), int(ss)))
+
+
+PREVIEW = re.compile(r"/images/(\d+(?:f\d+)?)_preview\.jpg")
 
 
 def device(agent):
@@ -112,21 +133,29 @@ class Live:
             return
         if status >= 400:
             return
-        at = calendar.timegm((int(year), MONTHS[month], int(day), int(hh), int(mm), int(ss)))
+        at = timestamp(year, month, day, hh, mm, ss)
         if self.day is None or at // 86400 > self.day:
             self.new_day(at)
         self.lines += 1
-        chat = CHATS.search(agent)
+        chat, robot = kind_of(agent)
+        preview = PREVIEW.fullmatch(path) if ours and not chat and not robot else None
+        if preview:  # nine lines out of ten, when many people scroll: handled first
+            v = self.visitor(visitor_id(ip, agent), ip, agent, at, known=True)
+            v["loaded"] = True
+            joke = self.images.get(preview.group(1))
+            if joke and "/quotes/" not in referer:
+                v["seen"].add(joke)
+                v["scroll"] = max(v["scroll"], self.order.get(joke, 0) + 1)
+            return self.touch(v, at)
         quote = re.fullmatch(r"/quotes/(\w+)\.html", path)
         if chat:
             if quote and quote.group(1) in self.jokes:
-                name = chat.group(0).lower()
-                name = {"whatsapp": "WhatsApp", "discord": "Discord", "telegram": "Telegram", "slack": "Slack", "signal": "Signal"}.get(name, "une messagerie")
+                name = {"whatsapp": "WhatsApp", "discord": "Discord", "telegram": "Telegram", "slack": "Slack", "signal": "Signal"}.get(chat, "une messagerie")
                 self.add({"kind": "shared", "joke": quote.group(1), "at": at, "from": name})
             return
-        if BOTS.search(agent):
+        if robot:
             return
-        vid = hashlib.sha1((ip + "|" + agent).encode()).hexdigest()[:12]
+        vid = visitor_id(ip, agent)
         v = self.visitors.get(vid)
         if path.startswith("/editeur"):
             if user != "-":
@@ -134,7 +163,7 @@ class Live:
             return
         event = None
         own = ours or v is not None and v["known"]
-        image = re.fullmatch(r"/images/(\d+(?:f\d+)?)(_preview)?\.jpg", path)
+        image = re.fullmatch(r"/images/(\d+(?:f\d+)?)\.jpg", path)
         clip = re.match(r"/extraits/([0-9A-Za-z]+)_[^/]*\.(mp4|gif)$", path) or re.match(r"/gif/([0-9A-Za-z]+)\.(gif)$", path)
         studio = re.match(r"/studio/src/([0-9A-Za-z]+)_[^/]*_h\.mp4$", path)
         made = re.fullmatch(r"/studio/out/([0-9a-f]+\.(?:gif|mp4))", path)
@@ -148,14 +177,6 @@ class Live:
             event = {"kind": "page", "joke": quote.group(1), "from": self.source(referer)}
         elif image and ours:
             joke = self.images.get(image.group(1))
-            if image.group(2):
-                v = self.visitor(vid, ip, agent, at, known=True)
-                v["loaded"] = True
-                if joke and not re.search(r"/quotes/", referer):
-                    v["seen"].add(joke)
-                    v["scroll"] = max(v["scroll"], self.order.get(joke, 0) + 1)
-                self.touch(v, at)
-                return
             if joke and "/quotes/" not in referer:  # on a joke's own page it loads by itself
                 event = {"kind": "open", "joke": joke}
         elif clip and (v is None or not v["known"]):
@@ -321,13 +342,17 @@ class Live:
         if self.on_day and self.day is not None:
             self.on_day(self.day, self.summary())
         self.day, self.lines, self.creations = at // 86400, 0, []
-        for k in [k for k, v in self.visitors.items() if v["last"] < at - 3600]:
+        gone = {k for k, v in self.visitors.items() if v["last"] < at - 3600}
+        robots = {k for k in gone if not self.real(self.visitors[k])}
+        for who in self.minutes.values():  # the last 24 hours are still shown
+            who -= robots
+        for k in gone:
             del self.visitors[k]
         for v in self.visitors.values():
             v["counts"].clear()
             v["spent"] = 0
             v["hours"].clear()
-        for minute in [m for m in self.minutes if m < at // 60 - 120]:
+        for minute in [m for m in self.minutes if m < at // 60 - 1500]:
             del self.minutes[minute]
         self.misses.clear()
         self.banned.clear()  # an address changes hands
@@ -355,9 +380,13 @@ class Live:
             today.update(v["counts"])
         today["render"] = sum(v["counts"]["render"] for v in self.visitors.values())  # yours too
         minute = int(now // 60)
+        robots = {v["id"] for v in self.visitors.values() if not self.real(v)} | hidden
+        half = minute // 30  # half-hours, the last one still running
+        halves = [set().union(*(self.minutes.get(m, ()) for m in range(h * 30, h * 30 + 30))) for h in range(half - 47, half + 1)]
         return {"online": sum(now - v["last"] < ONLINE for v in people), "hour": sum(now - v["last"] < 3600 for v in people),
                 "today": len(people), "counts": dict(today),
-                "minutes": [len(self.minutes.get(m, ())) for m in range(minute - 59, minute + 1)],
+                "minutes": [len(self.minutes.get(m, set()) - robots) for m in range(minute - 59, minute + 1)],
+                "halves": [len(who - robots) for who in halves], "since": half * 1800,
                 "top": top.most_common(8), "opened": self.opened,
                 "sources": collections.Counter(e["from"] for e in hour if e.get("from") and e["kind"] != "shared").most_common(6)}
 
@@ -391,6 +420,16 @@ class Live:
 
     def follow(self):
         first = True
+        try:  # the day before, for the last 24 hours
+            if time.time() - os.path.getmtime(self.log + ".1") < 86400:
+                with open(self.log + ".1", encoding="utf8", errors="replace") as f:
+                    while lines := f.readlines(1 << 20):
+                        with self.changed:
+                            self.load_jokes()
+                            for line in lines:
+                                self.feed(line)
+        except OSError:
+            pass
         while True:
             try:
                 with open(self.log, encoding="utf8", errors="replace") as f:

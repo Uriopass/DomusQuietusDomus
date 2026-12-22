@@ -22,7 +22,8 @@
   .stats { display: flex; flex-wrap: wrap; gap: 4px 22px; }
   .stats b { display: block; font-size: 20px; font-variant-numeric: tabular-nums; line-height: 1.1; }
   .stats span { color: var(--soft); font-size: 12.5px; }
-  .chart { justify-self: end; width: 100%; max-width: 430px; }
+  .charts { justify-self: end; display: flex; flex-wrap: wrap; gap: 12px 26px; width: 100%; max-width: 800px; }
+  .chart { flex: 1 1 260px; min-width: 0; }
   .bars { display: flex; align-items: end; gap: 2px; height: 46px; border-bottom: 1px solid var(--soft); }
   .bars i { flex: 1; min-height: 1px; background: var(--bar); border-radius: 2px 2px 0 0; }
   .bars i:last-child { background: var(--accent); }
@@ -125,7 +126,7 @@
   #days :is(td, th) { padding: 3px 14px 3px 0; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
   #days :is(td, th):first-child { text-align: left; }
   @media (max-width: 860px) { .columns3 { grid-template-columns: minmax(0, 1fr); } }
-  @media (max-width: 1050px) { main { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } aside { grid-column: 1 / -1; } header { grid-template-columns: auto 1fr; } .chart { grid-column: 1 / -1; justify-self: stretch; max-width: none; } }
+  @media (max-width: 1050px) { main { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } aside { grid-column: 1 / -1; } header { grid-template-columns: auto 1fr; } .charts { grid-column: 1 / -1; justify-self: stretch; max-width: none; } }
   @media (max-width: 680px) { .period .gap { width: 100%; height: 0; } main, header { grid-template-columns: minmax(0, 1fr); padding-left: 14px; padding-right: 14px; } #people { max-height: 340px; overflow-y: auto; } }
   @media (prefers-reduced-motion: reduce) { #feed li.new { animation: none; } }
 </style>
@@ -136,7 +137,10 @@
 <header>
   <div class="now"><div class="big" id="online">–</div><div><h1>en ligne</h1><small><span id="state" class="off"></span><span id="stateText">connexion…</span></small></div></div>
   <div class="stats" id="stats"></div>
-  <div class="chart"><div class="bars" id="bars"></div><small><span>il y a 1 h</span><span>visiteurs par minute</span><span>maintenant</span></small></div>
+  <div class="charts">
+    <div class="chart"><div class="bars" id="day"></div><small><span>il y a 24 h</span><span>visiteurs par demi-heure</span><span>maintenant</span></small></div>
+    <div class="chart"><div class="bars" id="bars"></div><small><span>il y a 1 h</span><span>visiteurs par minute</span><span>maintenant</span></small></div>
+  </div>
 </header>
 <main>
   <section><h2>Qui est là</h2><div id="people"></div></section>
@@ -228,7 +232,7 @@ function drawEditors() {
   if (!totals) return;
   set($("editors"), [["editor", "Blagues"], ["studio", "Clips et GIF"]].map(([key, label]) => {
     const inside = [...people.values()].filter((v) => editing(v) && v.editing.in === key), last = totals.opened[key];
-    return `<li><span>${label}</span>${inside.length ? `<b class="badge">${inside.map((v) => v.you ? "toi" : esc(v.name)).join(", ")}</b>` : `<span class="empty">${last ? "ouvert " + ago(last) : "pas ouvert aujourd'hui"}</span>`}</li>`;
+    return `<li><span>${label}</span>${inside.length ? `<b class="badge">${inside.map((v) => v.you ? "toi" : esc(v.name)).join(", ")}</b>` : `<span class="empty">${last ? "ouvert " + ago(last) : "pas ouvert depuis hier"}</span>`}</li>`;
   }).join(""));
 }
 // The kinds of events that can be hidden; the choice is kept in this browser
@@ -269,7 +273,7 @@ function showMade(list, title) {
   for (const el of $("madeList").querySelectorAll("details")) el.addEventListener("toggle", () => el.querySelector("template")?.replaceWith(el.querySelector("template").content), {once: true});
   if (!$("made").open) $("made").showModal();
 }
-const creations = () => events.filter((e) => e.kind === "render").reverse();
+const creations = () => events.filter((e) => e.kind === "render" && Math.floor(e.at / 86400) === Math.floor(now() / 86400)).reverse();
 $("feed").onclick = (e) => {
   const n = e.target.closest("[data-made]")?.dataset.made, event = events.find((x) => x.n === +n);
   if (event) showMade([event], "Création");
@@ -308,6 +312,8 @@ function drawTotals() {
   set($("stats"), [[totals.hour, "cette heure"], [totals.today, "aujourd'hui"], [c.open || 0, "blagues dépliées"], [c.play || 0, "extraits lancés"], [(c.gif || 0), "GIF vus"], [c.render || 0, "créations"]]
     .map(([n, t]) => t === "créations" && n ? `<button title="Les voir"><b>${n}</b><span>${t}</span></button>` : `<div><b>${n.toLocaleString("fr-FR")}</b><span>${t}</span></div>`).join(""));
   $("bars").innerHTML = totals.minutes.map((n, i) => `<i style="height:${100 * n / max}%" title="${hour(now() - (59 - i) * 60).slice(0, 5)} : ${plural(n, "visiteur", "visiteurs")}"></i>`).join("");
+  const most = Math.max(4, ...totals.halves), clock = (t) => hour(t).slice(0, 5);
+  set($("day"), totals.halves.map((n, i) => { const t = totals.since - (47 - i) * 1800; return `<i style="height:${100 * n / most}%" title="${clock(t)} – ${i < 47 ? clock(t + 1800) : "maintenant"} : ${plural(n, "visiteur", "visiteurs")}"></i>`; }).join(""));
   set($("top"), totals.top.map(([id, n]) => `<li>${link(id)}<b>${n}</b></li>`).join("") || '<li class="empty">Rien encore</li>');
   set($("sources"), totals.sources.map(([s, n]) => `<li><span>${esc(s)}</span><b>${n}</b></li>`).join("") || '<li class="empty">Accès directs</li>');
 }
