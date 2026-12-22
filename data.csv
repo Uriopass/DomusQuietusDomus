@@ -149,7 +149,7 @@ La vie n'est pas facile pour les garnisons de légionnaires romains des camps re
 *Astérix envoie voler le légionnaire d'un coup de poing.*",,"Astérix, légionnaire, visuel",,FALSE,0:14:44:14,0:15:04:14
 68,0:14:52,Panomaméixme ? Panomaméixme ?,,"Numérobis, astérixme",,FALSE,0:14:49:07,0:14:59
 69,0:15:00,Il fait au moins -8000.,"Qu'est-ce que c'est que ce pays.
-Il faut au moins -8000.",Numérobis,,FALSE,0:14:57:07,0:15:01:23
+Il fait au moins -8000.",Numérobis,,FALSE,0:14:57:07,0:15:01:23
 327,0:15:08,Numérobis est étonné de voir un légionnaire tomber du ciel,,"Numérobis, visuel",Gros zoom sur son visage en réaction à l'évènement choquant,FALSE,0:15:07:02,0:15:15
 70,0:15:21,Obélix envoie voler un légionnaire d'une simple pichenette.,,"Obélix, légionnaire",,FALSE,0:15:19:19,0:15:26:09
 71,0:15:32,"Vous suivez les baffes, et normalement ils sont au bout.","- Bonjour, c'est par où le village des Gaulois ?
@@ -165,7 +165,7 @@ Astérix : C'est toujours l'atterrissage qui est un peu lourd.",,,FALSE,0:15:40:
 Astérix : -RIX ! Astérix. Et lui c'est Obélix.
 Obélix : Et le petit chien là c'est Idéfix.","Numérobis, astérixme",,FALSE,0:15:55:12,0:16:06:17
 74,0:16:09,"Vous connaissez Panopaméix ?
-C'est un droïde.",,"Numérobis, astérixme, référence","Première d'une longue série de références à Star Wars. Ici ""druide"" est prononcé droïde.",FALSE,0:16:08:14,0:16:11:23
+C'est un droïde.",,"Numérobis, astérixme, référence","Deuxième d'une longue série de références à Star Wars. Ici ""druide"" est prononcé droïde.",FALSE,0:16:08:14,0:16:11:23
 75,0:16:30,"- C'est moi
 - ... ?
 - Eh ben manifestement il vous connaît pas.",,"Numérobis, Astérix",,FALSE,0:16:29:14,0:16:32:14
@@ -212,7 +212,7 @@ Sa valeur a fait l'objet de nombreuses controverses et recherches .",TRUE,0:20:1
 - BON !","Barbe Rouge, Triple-Patte",,FALSE,0:21:00:08,0:21:11:06
 90,0:21:34,Paré à l'abordage Papa. Souquez les artimuses.,"- Paré à l'abordage Papa. Souquez les artimuses.
 - Du calme ma fille, en plus ça veut rien dire ""Souquez les artimuses"" ?",,"""Souquez les artimuses"" n'est pas une vraie expression.",FALSE,0:21:29:10,0:21:40:14
-91,0:22:00,Ipso facto et manu militari,,Triple-Patte,"Souvent utilisé dans le langage juridique ""ipso facto et manu militari"" signifie ""Par le fait et avec les moyens nécessaires"" pour indiquer un recours à la force publique.
+91,0:22:00,Ipso facto et manu militari,,Triple-Patte,"Souvent utilisé dans le langage juridique ""ipso facto et manu militari"" signifie ""Par le fait et par la force armée"" pour indiquer un recours à la force publique.
 Un recours à la force, quoi.",FALSE,0:21:56:19,0:22:01:03
 92,0:22:04,"Bosco, Doublerum, drissez les escapêches !
 Cranedur, Tetedemort, mirsouflez les artibans !",,Triple-Patte,"Après s'être moqué de la fille de Barbe Rouge, Triple-Patte utilise des expressions tout aussi inconnues au bataillon.",FALSE,0:22:01:03,0:22:10:01
@@ -243,7 +243,7 @@ Jeu de mot entre ""les danses"" et ""l'aidance"".",FALSE,0:25:23:14,0:25:31:01
 102,0:25:34,Bruit de succion quand Cléopâtre enlève sa tête du trône.,,"Cléopâtre, visuel, audio","Pendant que Cléopâtre écoute Numérobis, on remarque sa tête dans un casque coloré.
 Lorsqu'elle se déplace, un bruit de succion ""tonk"" est entendu, comme si sa tête était parfaitement bien logé dans le casque et que le retirer effectuait un appel d'air.",TRUE,0:25:32:22,0:25:37:18
 103,0:25:43,Il est joli.,"*Cléopâtre fait les 100 pas, marchant de profil*
-Panoramix : Il est joli.","Panoramix, cliché",Référence à la légende urbaine sur le nez de Cléopâtre.,FALSE,0:25:41:15,0:25:46:10
+Panoramix : Il est joli.","Panoramix, cliché","Référence à la célèbre phrase de Pascal ""Le nez de Cléopâtre, s'il eût été plus court, toute la face de la terre aurait changé""",FALSE,0:25:41:15,0:25:46:10
 104,0:25:59,Apparition de Guimieukis,"*Apparition de Guimieukis au ralenti*
 *La musique ""Ti Amo"" d'Umberto Tozzi joue en fond*
 *Astérix a les cheveux au vent*
@@ -283,12 +283,12 @@ Mais Gaulerie est aussi le verlan de ""rigole"".",FALSE,0:28:35,0:28:44
 Le fouetteur devient tireur et le tireur fouetteur.
 Ils sont liés par les liens capillaires.",Numérobis,,FALSE,0:29:21:07,0:29:30:19
 118,0:29:30,C'est une autre culture.,"Astérix : C'est une autre culture
-Obélix : Tu te souviens Astérix quand j'avais envoyé un menhir sur Caius Bonus, ça devient bien peser à peu près le poids du traîneau de pierre là bas.
+Obélix : Tu te souviens Astérix quand j'avais envoyé un menhir sur Caius Bonus, ça devait bien peser à peu près le poids du traîneau de pierre là bas.
 Astérix : Faudrait lui demander, c'est lui qui est le mieux placé pour répondre.
 *Astérix et Obélix explosent de rire*
 Numérobis : C'est une autre culture","Astérix, Obélix",,FALSE,0:29:28:23,0:29:52
 331,0:29:53,Otis reçoit un papyrus par flèche,,visuel,Utiliser une flèche comme moyen de transport est plutôt inhabituel.,FALSE,0:29:52,0:30:01:07
-119,0:30:00,"Encore une facture, j'en plus plus de cette papyrasse administrative.",,Otis,"Jeu de mot rapport à la ""paperasse administrative"".",FALSE,0:29:51:17,0:29:59:11
+119,0:30:00,"Encore une facture, j'en peux plus de cette papyrasse administrative.",,Otis,"Jeu de mot rapport à la ""paperasse administrative"".",FALSE,0:29:51:17,0:29:59:11
 120,0:30:01,"Otis, mon scribe, c'est lui qui scribe tout.",,Numérobis,,FALSE,0:30:00:05,0:30:05:05
 121,0:30:10,"Vous savez, je ne crois pas qu'il y ait de bonne ou de mauvaises situations. [...]","Vous savez, moi je ne crois pas qu’il y ait de bonne ou de mauvaise situation. Moi, si je devais résumer ma vie aujourd'hui avec vous, je dirais que c’est d’abord des rencontres.
 Des gens qui m'ont tendu la main, peut-être à un moment où je ne pouvais pas, où j'étais seul chez moi. Et c'est assez curieux de se dire que les hasards, les rencontres forgent une destinée...
@@ -339,8 +339,8 @@ Itinéris fait signe d'arrêter (de profil)
 Un des travailleur continue seul dans une voix ridicule.
 Itinéris l'arrête : ""Oh ohhh""",Itinéris,,FALSE,0:33:56,0:34:01:22
 129,0:34:10,Vous avez *deux* nouveaux messages.,,Itinéris,Imitation d'une boîte vocale automatisée.,FALSE,0:34:08:10,0:34:13:11
-130,0:34:15,"D'abord, vous travaillons plus de 18h par jour ce qui fait 36h en deux jours.
-Nous exigeons de passer à 35h.","- D'abord, vous travaillons plus de 18h par jour ce qui fait 36h en deux jours.
+130,0:34:15,"D'abord, nous travaillons plus de 18h par jour ce qui fait 36h en deux jours.
+Nous exigeons de passer à 35h.","- D'abord, nous travaillons plus de 18h par jour ce qui fait 36h en deux jours.
 Nous exigeons de passer à 35h.
 - 35h ça marchera jamais ça va entraîner un tas de complications...","Itinéris, référence","Référence à la réforme des 35h en 2000, 2 ans avant la sortie du film.
 La blague repose aussi sur le fait que la réforme portait sur 35h par semaine, alors qu'Itinéris exige 35h sur 2 jours.",FALSE,0:34:13:05,0:34:24:02
@@ -385,15 +385,15 @@ Pas de palais... pas de palais.",,Amonbofis,,FALSE,0:39:39:10,0:39:51:15
 147,0:40:46,*Caesar* ou César ?,"César : Vous gravez les formules d'usage et vous signez... (avec un accent anglais) *Caeser*.
 La secrétaire : *Caeser* ou César ?",,La secrétaire donne l'impression que l'accent anglais puisse être transmis sur la tablette.,FALSE,0:40:40:14,0:40:47
 148,0:41:00,"Avé César, respect et robustesse.",,"Caius Céplus, référence","Parodie de Gladiator, où le salut donné est ""Force et honneur""",FALSE,0:40:58:05,0:41:02:22
-338,0:41:08,"- Veni vidi vici comme d'habitude ?
-- Veni, vidi ça va. Vici c'est un peu prématuré.",,"César, Caius Céplus, latin","Veni, vidi, vici est une célèbre expression latine employée par Jules César en -47.
+338,0:41:08,"- Veni vedi vici comme d'habitude ?
+- Veni, vedi ça va. Vici c'est un peu prématuré.",,"César, Caius Céplus, latin","Veni, vidi, vici est une célèbre expression latine employée par Jules César en -47.
 Elle peut être traduite par ""Je suis venu, j'ai vu, j'ai vaincu"". ",FALSE,0:41:07:10,0:41:10:14
 149,0:41:19,Mafia sur la carte,,visuel,"On peut voir que la carte romaine de l'Europe nomme la Sicile ""Mafia"".",TRUE,0:41:17,0:41:26:03
 150,0:41:24,"- Un village peuplé d'irréductible gaulois résiste...
 - ...Encore et toujours à l'envahisseur. Oui, je sais, j'ai déjà entendu ça quelque part.",,"Caius Céplus, César",Référence au monologue d'introduction au début de toutes les bandes dessinées d'Astérix.,FALSE,0:41:20,0:41:28:17
 151,0:41:38,"*Caius Céplus tripote le nez du buste de César*
 Ah tiens c'est superbe ça... Ils ont même mis les ... à l'intérieur.","""*Caius Céplus tripote le nez du buste de César*
-Ah tiens c'est superbe ça... Ils ont même mis les ... à l'intérieur.""
+Ah tiens c'est superbe ça... Ils ont même mis les ... à l'intérieur.
 César : Non !
 - Pardon
 - Me touchez pas le ...",Caius Céplus,,FALSE,0:41:34:07,0:41:46
@@ -718,7 +718,7 @@ Les effets sont tirés du dessin animé sont d'ailleurs joués pendant la scène
 281,1:31:05,En allez vous ! En allez vous !,,légionnaire,"On dit généralement ""Allez vous-en !""",TRUE,1:31:03:01,1:31:08:21
 282,1:31:36,Les légionnaires font marche arrière,,"légionnaire, audio",Un bruit faisant penser à une marche arrière peut être entendu,TRUE,1:31:34,1:31:39:13
 283,1:31:48,"Vous savez, moi, Cléopâtre, je suis dans ses petits papyrus.",,Malococsis,"Référence à l'expression ""Être dans les petits papiers"".",FALSE,1:31:43:17,1:31:49
-284,1:32:35,Quiproquo de Malococsis,"- Le chantier devrait être terminé depuis facile, quatre mois !
+284,1:32:35,Quiproquo de Malococsis,"- Le chantier devrait être terminé depuis, facile, quatre mois !
 - QUOI ?! Ça se passera pas comme ça.
 - Ah merci ma reine de prendre mon problème avec tant d'attention.",,,FALSE,1:32:32:22,1:32:37:19
 285,1:33:38,"- Eh bien ça a l'air de bien se détruire tout ça.
