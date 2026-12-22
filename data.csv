@@ -107,7 +107,27 @@ Ici, le jeu de mot rapporte à simplifier le métier de métreur comme celui qui
 50,0:11:33,"Excuse-moi d'en faire un sac mais je vais finir dans un crocodile, peut-être.",,"Numérobis, référence",Référence aux sacs en peau de crocodile.,TRUE,0:11:29:14,0:11:35:14
 325,0:11:54,"Mais oui exactement, c'est- c'- il nous faut des pouvoirs magiques","- Pour réussir il faudrait qu'on ait des pouvoirs magiques, qu'on soit des.. des mages, des dieux..
 - Mais oui exactement, c'est- c'- il nous faut des pouvoirs magiques.
-- C'est ça, je vois pas en quoi c'est une bonne nouvelle mais c'est ça.","Numérobis, Otis",Numérobis donne l'impression de délirer du point de vue d'Otis.,FALSE,0:11:55:22,0:11:58:21
+- C'est ça, je vois pas en quoi c'est une bonne nouvelle mais c'est ça.
+- C'est ça. Je vois pas en quoi c'est une bonne nouvelle, mais c'est ça.
+- Mais oui exactement, c'est- c'- il nous faut des pouvoirs magiques.
+- Pour réussir il faudrait qu'on ait des pouvoirs magiques, qu'on soit des.. des mages, des dieux..
+- C'est ça. Je vois pas en quoi c'est une bonne nouvelle, mais c'est ça.
+- C'est ça, je vois pas en quoi c'est une bonne nouvelle mais c'est ça.
+- C'est ça, je vois pas en quoi c'est une bonne nouvelle mais c'est ça.
+- C'est ça. Je vois pas en quoi c'est une bonne nouvelle, mais c'est ça.
+- C'est ça, je vois pas en quoi c'est une bonne nouvelle mais c'est ça.
+- Oui, exactement, c'est Il me faut des pouvoirs magiques.
+- C'est ça, je vois pas en quoi c'est une bonne nouvelle mais c'est ça.
+- Je vois pas en quoi c'est une bonne nouvelle mais c'est ça.
+- Je vois pas en quoi c'est une bonne nouvelle mais c'est ça.
+- C'est ça.
+- C'est ça.
+- C'est ça.
+- C'est ça.
+- C'est ça.
+- C'est ça.
+- Je vois pas en quoi c'est une bonne nouvelle mais c'est ça.
+- Papa me racontait souvent l'histoire de ce druide.","Numérobis, Otis",Numérobis donne l'impression de délirer du point de vue d'Otis.,FALSE,0:11:55:22,0:11:58:21
 51,0:12:10,"Papa me racontait souvent l'histoire de ce druide.
 Pamo-panobéméix.
 Pano-sunéixme.","Papa me racontait souvent l'histoire de ce druide.
@@ -325,7 +345,8 @@ Le passage dans une langue étrangère n'a aucun sens.",FALSE,0:32:07:22,0:32:17
 125,0:33:08,"- C'est quoi ces gros raisins là ?
 - Ce sont des dattes, Obélix.
 - C'est croquant au milieu.
-- C'est le noyau.",,"Obélix, Astérix",,FALSE,0:33:03:15,0:33:09
+- C'est le noyau.",,"Obélix, Astérix","En première lecture la blague est qu'évidemment les dattes ont des noyaux et c'est amusant qu'Obélix en soit surpris.
+Mais c'est aussi une forme de comique de répetition d'Obélix découvrant l'Égypte comme un enfant, en s'émerveillant des petites choses, tout comme la ""grosse fourmi"" antérieurement.",FALSE,0:33:03:15,0:33:09
 126,0:33:30,J'ai rien dit.. J'ai juste dit que c'était la fin de la pause.,,,,FALSE,0:33:22:10,0:33:31
 127,0:33:37,Pas content ! Pas content !,"Pas content ! Pas content !
 - S'il vous plaît
